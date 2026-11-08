@@ -21,6 +21,7 @@ class DevelopmentConfig(Config):
     """Development configuration."""
     DEBUG = True
     ENV = "development"
+    TEMPLATES_AUTO_RELOAD = True
 
 
 class ProductionConfig(Config):
