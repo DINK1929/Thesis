@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard &bull; CCTV Surveillance{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Page Header & Stats Summary -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-white tracking-tight">Surveillance Overview</h1>
+            <p class="text-sm text-slate-400">Real-time CCTV camera feed matrix and status monitor</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{{ url_for('main.cameras') }}" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition shadow-sm">
+                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                </svg>
+                Full Camera Grid
+            </a>
+            <a href="{{ url_for('api.health_check') }}" target="_blank" class="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium border border-slate-700 transition">
+                API JSON
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick Stats Metric Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs uppercase font-mono tracking-wider text-slate-400">Total Cameras</span>
+                <span class="p-1.5 bg-blue-500/10 text-blue-400 rounded-md">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                </span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-white">{{ total_cameras }}</span>
+                <span class="text-xs text-slate-400 font-mono">channels</span>
+            </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs uppercase font-mono tracking-wider text-slate-400">Online Streams</span>
+                <span class="p-1.5 bg-emerald-500/10 text-emerald-400 rounded-md">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-emerald-400">{{ online_cameras }}</span>
+                <span class="text-xs text-slate-400 font-mono">active feeds</span>
+            </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs uppercase font-mono tracking-wider text-slate-400">Recording</span>
+                <span class="p-1.5 bg-red-500/10 text-red-400 rounded-md">
+                    <span class="rec-dot"></span>
+                </span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-white">{{ recording_cameras }}</span>
+                <span class="text-xs text-slate-400 font-mono">live saving</span>
+            </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs uppercase font-mono tracking-wider text-slate-400">FastAPI Backend</span>
+                <span class="p-1.5 bg-purple-500/10 text-purple-400 rounded-md">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-sm font-semibold text-slate-200 truncate">{{ backend_url }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- CCTV Camera Feed Matrix -->
+    <div>
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold text-white">Live Monitoring Feeds</h2>
+            <span class="text-xs font-mono text-slate-400">Auto-refresh active</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {% for camera in cameras %}
+            <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg hover:border-slate-700 transition">
+                <!-- CCTV Viewport -->
+                <div class="cctv-feed">
+                    <!-- Overlay Top -->
+                    <div class="cctv-overlay-header">
+                        <div class="flex items-center space-x-2">
+                            {% if camera.recording %}
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-red-600/70 text-white font-bold tracking-wider">
+                                <span class="rec-dot mr-1"></span> REC
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-amber-600/70 text-white font-bold tracking-wider">
+                                STBY
+                            </span>
+                            {% endif %}
+                            <span class="bg-black/60 px-1.5 py-0.5 rounded text-white">{{ camera.name }}</span>
+                        </div>
+                        <div class="bg-black/60 px-1.5 py-0.5 rounded text-slate-200 live-timestamp">
+                            --
+                        </div>
+                    </div>
+
+                    <!-- Placeholder / Live stream feed mock -->
+                    <div class="feed-placeholder">
+                        <svg class="w-12 h-12 text-slate-700 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                        <span class="font-mono text-xs text-slate-500">FEED STREAM: {{ camera.id | upper }}</span>
+                    </div>
+
+                    <!-- Overlay Bottom -->
+                    <div class="cctv-overlay-footer">
+                        <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.location }}</span>
+                        <div class="flex space-x-2">
+                            <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.resolution }}</span>
+                            <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.fps }} FPS</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feed Card Footer -->
+                <div class="p-3 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between text-xs">
+                    <div class="flex items-center space-x-2">
+                        <span class="{% if camera.status == 'online' %}status-dot-online{% else %}status-dot-standby{% endif %}"></span>
+                        <span class="font-medium text-slate-300 capitalize">{{ camera.status }}</span>
+                        <span class="text-slate-500">&bull;</span>
+                        <span class="text-slate-400 font-mono">{{ camera.codec }}</span>
+                    </div>
+                    <a href="{{ url_for('api.get_camera', camera_id=camera.id) }}" class="text-blue-400 hover:text-blue-300 font-mono transition">
+                        Stream Info &rarr;
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
