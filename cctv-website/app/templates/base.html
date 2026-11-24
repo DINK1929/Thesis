@@ -25,6 +25,12 @@
 
                 <nav class="hidden md:flex space-x-1 pl-6">
                     <a href="{{ url_for('main.index') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.index' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Dashboard</a>
+                    <a href="{{ url_for('main.devices') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.devices' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">
+                        <span class="inline-flex items-center">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 mr-1.5 animate-pulse"></span>
+                            Smart Devices
+                        </span>
+                    </a>
                     <a href="{{ url_for('main.cameras') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.cameras' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Cameras</a>
                     <a href="{{ url_for('main.logs') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.logs' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Event Logs</a>
                     <a href="{{ url_for('main.settings') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.settings' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Settings</a>

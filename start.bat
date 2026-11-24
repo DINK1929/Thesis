@@ -1,9 +1,10 @@
 @echo off
+set "PATH=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin;C:\Program Files\Docker\Docker\resources\bin;%PATH%"
 echo ========================================================
 echo  Starting Thesis Services (FastAPI, Flask, PostgreSQL, pgAdmin)
 echo ========================================================
 
-docker compose up -d
+docker compose up -d --build
 
 echo.
 echo Services status:

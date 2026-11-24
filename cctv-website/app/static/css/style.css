@@ -110,3 +110,29 @@ body {
     background-color: #f59e0b;
     border-radius: 50%;
 }
+
+/* Smart E-Fan Spinner Animations */
+@keyframes spin-fan {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.spin-fan-1 {
+    animation: spin-fan 1.4s linear infinite;
+    transform-origin: center;
+}
+
+.spin-fan-2 {
+    animation: spin-fan 0.8s linear infinite;
+    transform-origin: center;
+}
+
+.spin-fan-3 {
+    animation: spin-fan 0.35s linear infinite;
+    transform-origin: center;
+}
+
