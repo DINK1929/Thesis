@@ -11,10 +11,10 @@
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
                     Smart Classroom
                 </span>
-                <span class="text-xs text-slate-500 font-mono">5 Relay Hardware Nodes</span>
+                <span class="text-xs text-slate-500 font-mono">5 Relay Hardware Nodes &bull; ESP32 Linked</span>
             </div>
             <h1 class="text-2xl font-bold text-white tracking-tight mt-1">Smart Devices Control Center</h1>
-            <p class="text-sm text-slate-400">Direct database status &amp; binary ON/OFF controls for 2 Lights and 3 E-Fans</p>
+            <p class="text-sm text-slate-400">Direct database status, time-based automation (7:00 PM auto-shutoff), and ESP32 relay controls</p>
         </div>
 
         <div class="flex items-center gap-2">
@@ -32,6 +32,211 @@
                 <svg class="w-3.5 h-3.5 mr-1 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
                 FastAPI Swagger
             </a>
+        </div>
+    </div>
+
+    <!-- Smart Classroom Tab Navigation -->
+    <div class="flex items-center space-x-2 border-b border-slate-800 pb-3">
+        <a href="{{ url_for('main.devices') }}" class="inline-flex items-center px-4 py-2 rounded-lg text-sm font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            Device Controls (2 Lights, 3 Fans)
+        </a>
+        <a href="{{ url_for('main.incidents') }}" class="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition">
+            <svg class="w-4 h-4 mr-2 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            AI Detection Approvals
+            <span class="ml-2 px-2 py-0.5 rounded-full text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/30">
+                {{ pending_incidents|default(1) }} Pending
+            </span>
+        </a>
+    </div>
+
+    <!-- Alert Notification Banner (Pending Approval) -->
+    <div id="smart-app-alert-banner" class="p-4 rounded-xl bg-gradient-to-r from-red-950/40 via-slate-900 to-slate-900 border border-red-500/30 flex items-center justify-between shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-9 h-9 rounded-lg bg-red-500/20 text-red-400 flex items-center justify-center animate-pulse">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                    <span>CCTV AI Violation Alert</span>
+                    <span class="px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/30">Action Required</span>
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">AI detected prohibited activity (Vaping / Unauthorized Phone Use) on CCTV. Requires user approval.</p>
+            </div>
+        </div>
+        <a href="{{ url_for('main.incidents') }}" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition flex items-center space-x-1.5 shadow">
+            <span>Review & Approve Screenshot</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+        </a>
+    </div>
+
+    <!-- 📹 CCTV AI DETECTION ENGINE CONTROLLER (Vaping, Smartphone, Both) -->
+    <div class="p-5 rounded-xl bg-gradient-to-br from-slate-900 via-slate-900 to-purple-950/30 border border-purple-500/30 shadow-lg shadow-purple-500/5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-bold text-white">CCTV AI Detection Engine Controller</h2>
+                        <span id="ai-active-badge" class="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold {% if classroom_state.cctv_ai_active %}bg-emerald-500/20 text-emerald-300 border border-emerald-500/30{% else %}bg-slate-800 text-slate-400 border border-slate-700{% endif %}">
+                            {% if classroom_state.cctv_ai_active %}● ACTIVE &bull; RUNNING{% else %}○ STOPPED / IDLE{% endif %}
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Select detection targets for the 2 CCTV cameras. Choosing an action starts detection; you can also end detection anytime.</p>
+                </div>
+            </div>
+
+            <!-- Start / End Detection Master Controls -->
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="startDetection()" id="btn-start-ai" class="px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm {% if classroom_state.cctv_ai_active %}bg-emerald-600/30 text-emerald-300 border border-emerald-500/40{% else %}bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-500/20{% endif %} flex items-center space-x-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
+                    <span>START DETECTION</span>
+                </button>
+                <button type="button" onclick="endDetection()" id="btn-end-ai" class="px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm {% if not classroom_state.cctv_ai_active %}bg-red-600/30 text-red-300 border border-red-500/40{% else %}bg-slate-800 hover:bg-red-600 text-red-300 hover:text-white border border-slate-700{% endif %} flex items-center space-x-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"></path></svg>
+                    <span>END DETECTION</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Detection Mode Choice Selector -->
+        <div class="pt-2 border-t border-slate-800/80">
+            <label class="text-[11px] uppercase font-mono font-bold text-slate-400 block mb-2">Choose Detection Target (Select to Start/Switch):</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- Mode 1: Vaping -->
+                <button type="button" onclick="chooseDetectionTarget('vaping')" id="target-opt-vaping" class="p-3.5 rounded-xl border text-left transition {% if classroom_state.cctv_ai_mode == 'vaping' %}bg-purple-950/40 border-purple-500 text-white shadow-md shadow-purple-500/10{% else %}bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-white{% endif %}">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm text-red-400 flex items-center gap-1.5">
+                            <span>💨 Vaping Only</span>
+                        </span>
+                        <span class="w-2.5 h-2.5 rounded-full {% if classroom_state.cctv_ai_mode == 'vaping' and classroom_state.cctv_ai_active %}bg-purple-400 animate-pulse{% else %}bg-slate-700{% endif %}"></span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">E-cigarette smoke and plume detection across student desks.</p>
+                </button>
+
+                <!-- Mode 2: Unauthorized Smartphone Use -->
+                <button type="button" onclick="chooseDetectionTarget('smartphone')" id="target-opt-smartphone" class="p-3.5 rounded-xl border text-left transition {% if classroom_state.cctv_ai_mode == 'smartphone' %}bg-purple-950/40 border-purple-500 text-white shadow-md shadow-purple-500/10{% else %}bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-white{% endif %}">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm text-amber-400 flex items-center gap-1.5">
+                            <span>📱 Smartphone Only</span>
+                        </span>
+                        <span class="w-2.5 h-2.5 rounded-full {% if classroom_state.cctv_ai_mode == 'smartphone' and classroom_state.cctv_ai_active %}bg-purple-400 animate-pulse{% else %}bg-slate-700{% endif %}"></span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Unauthorized handheld phone &amp; texting use in classroom.</p>
+                </button>
+
+                <!-- Mode 3: Both (Vaping & Smartphone) -->
+                <button type="button" onclick="chooseDetectionTarget('both')" id="target-opt-both" class="p-3.5 rounded-xl border text-left transition {% if classroom_state.cctv_ai_mode == 'both' or not classroom_state.cctv_ai_mode %}bg-purple-950/40 border-purple-500 text-white shadow-md shadow-purple-500/10{% else %}bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-white{% endif %}">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm text-emerald-400 flex items-center gap-1.5">
+                            <span>🛡️ Both (Vaping &amp; Phone)</span>
+                        </span>
+                        <span class="w-2.5 h-2.5 rounded-full {% if (classroom_state.cctv_ai_mode == 'both' or not classroom_state.cctv_ai_mode) and classroom_state.cctv_ai_active %}bg-purple-400 animate-pulse{% else %}bg-slate-700{% endif %}"></span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Simultaneous vision monitoring for all prohibited behaviors.</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ⏰ TIME-BASED AUTO-SHUTOFF (7:00 PM) & ESP32 HARDWARE ROW -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- 7:00 PM Auto-Shutoff Schedule Card -->
+        <div class="p-5 rounded-xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/30 border border-indigo-500/30 shadow-lg shadow-indigo-500/5 space-y-4">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm font-bold text-white">Time-Based Auto-Shutoff</h2>
+                            <span id="sched-status-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                ACTIVE &bull; 7:00 PM
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Automatically turns OFF all 2 Lights and 3 E-Fans at 7:00 PM daily</p>
+                    </div>
+                </div>
+
+                <!-- One-Click Instant Test Button -->
+                <button type="button" onclick="testAutoShutoff()" id="btn-test-shutoff" class="px-3 py-1.5 rounded-lg text-xs font-bold font-mono bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm flex items-center space-x-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    <span>Test 7 PM Shutoff</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 font-mono text-xs">
+                <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800">
+                    <span class="text-[10px] uppercase text-slate-500 block">Trigger Time</span>
+                    <span class="text-sm font-bold text-indigo-300">19:00:00 <span class="text-[10px] font-normal text-slate-400">(7:00 PM)</span></span>
+                </div>
+                <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800">
+                    <span class="text-[10px] uppercase text-slate-500 block">Target Scope</span>
+                    <span class="text-sm font-bold text-amber-300">ALL 7 Devices</span>
+                    <span class="text-[10px] text-slate-400 block font-normal mt-0.5">2 Lights, 3 Fans, 2 CCTVs</span>
+                </div>
+                <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800">
+                    <span class="text-[10px] uppercase text-slate-500 block">Schedule State</span>
+                    <button type="button" onclick="toggleScheduleState()" id="sched-toggle-btn" class="text-xs font-bold text-emerald-400 hover:underline">
+                        Enabled (Click to Toggle)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 🔌 ESP32 Microcontroller Status Card -->
+        <div class="p-5 rounded-xl bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/30 border border-cyan-500/30 shadow-lg shadow-cyan-500/5 space-y-4">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm font-bold text-white">ESP32 Hardware Relay Node</h2>
+                            <span id="esp32-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                                POLLING READY
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Controls physical 5-channel relays via GPIO 18, 19, 21, 22, 23</p>
+                    </div>
+                </div>
+
+                <a href="{{ backend_url }}/api/v1/devices/esp32/status" target="_blank" class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-500/30 transition">
+                    ESP32 JSON &rarr;
+                </a>
+            </div>
+
+            <!-- Relay GPIO Summary Badges -->
+            <div class="grid grid-cols-5 gap-1.5 pt-2 border-t border-slate-800/80 font-mono text-center text-xs">
+                <div class="p-2 rounded bg-slate-950/70 border border-slate-800">
+                    <span class="text-[9px] uppercase text-slate-500 block">GPIO 18</span>
+                    <span class="text-[11px] font-bold text-amber-300">Light 1</span>
+                </div>
+                <div class="p-2 rounded bg-slate-950/70 border border-slate-800">
+                    <span class="text-[9px] uppercase text-slate-500 block">GPIO 19</span>
+                    <span class="text-[11px] font-bold text-amber-300">Light 2</span>
+                </div>
+                <div class="p-2 rounded bg-slate-950/70 border border-slate-800">
+                    <span class="text-[9px] uppercase text-slate-500 block">GPIO 21</span>
+                    <span class="text-[11px] font-bold text-cyan-300">E-Fan 1</span>
+                </div>
+                <div class="p-2 rounded bg-slate-950/70 border border-slate-800">
+                    <span class="text-[9px] uppercase text-slate-500 block">GPIO 22</span>
+                    <span class="text-[11px] font-bold text-cyan-300">E-Fan 2</span>
+                </div>
+                <div class="p-2 rounded bg-slate-950/70 border border-slate-800">
+                    <span class="text-[9px] uppercase text-slate-500 block">GPIO 23</span>
+                    <span class="text-[11px] font-bold text-cyan-300">E-Fan 3</span>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -62,6 +267,9 @@
                         <th class="py-2 px-3 font-medium text-cyan-300">fan_1</th>
                         <th class="py-2 px-3 font-medium text-cyan-300">fan_2</th>
                         <th class="py-2 px-3 font-medium text-cyan-300">fan_3</th>
+                        <th class="py-2 px-3 font-medium text-red-300">cctv_1</th>
+                        <th class="py-2 px-3 font-medium text-red-300">cctv_2</th>
+                        <th class="py-2 px-3 font-medium text-purple-300">ai_mode</th>
                         <th class="py-2 px-3 font-medium text-purple-300">control_mode</th>
                     </tr>
                 </thead>
@@ -91,6 +299,21 @@
                         <td class="py-2.5 px-3">
                             <span id="matrix-fan_3" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.fan_3 %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
                                 {{ classroom_state.fan_3 | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-cctv_1" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.cctv_1 %}bg-red-500/20 text-red-300 border border-red-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
+                                {{ classroom_state.cctv_1 | default(true) | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-cctv_2" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.cctv_2 %}bg-red-500/20 text-red-300 border border-red-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
+                                {{ classroom_state.cctv_2 | default(true) | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-ai_mode" class="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                                {{ classroom_state.cctv_ai_mode | default('both') | upper }}
                             </span>
                         </td>
                         <td class="py-2.5 px-3">
@@ -203,6 +426,81 @@
         </div>
     </div>
 
+    <!-- Section: 2 CCTV Cameras Power Switch -->
+    <div>
+        <div class="flex items-center space-x-2 mb-3">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
+            <h2 class="text-base font-semibold text-white">Classroom CCTV Cameras Power (2 Feeds)</h2>
+            <span class="text-xs font-mono text-slate-500">Tied to Time-Based Auto-Shutoff &bull; Vision Power Control</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- CCTV Camera 1 -->
+            <div id="card-cctv-1" class="p-5 rounded-xl bg-slate-900 border {% if classroom_state.cctv_1 %}border-red-500/50 shadow-lg shadow-red-500/5{% else %}border-slate-800{% endif %} transition duration-200">
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div id="icon-bg-cctv-1" class="w-12 h-12 rounded-xl flex items-center justify-center transition {% if classroom_state.cctv_1 %}bg-red-500/20 text-red-300 border border-red-500/40{% else %}bg-slate-800 text-slate-500 border border-slate-700/60{% endif %}">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-white text-base">Classroom CCTV 1</h3>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400 border border-slate-700">CAM-1</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">Front Board &amp; Podium Area</p>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="toggleCCTVPower('cam-1')" id="btn-cctv-1" class="px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm {% if classroom_state.cctv_1 %}bg-red-600 hover:bg-red-500 text-white border border-red-500{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700{% endif %}">
+                        <span id="btn-text-cctv-1">{% if classroom_state.cctv_1 %}POWER OFF{% else %}POWER ON{% endif %}</span>
+                    </button>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-slate-400">
+                    <div class="flex items-center space-x-1.5">
+                        <span id="dot-cctv-1" class="w-2 h-2 rounded-full {% if classroom_state.cctv_1 %}bg-red-500 animate-pulse{% else %}bg-slate-600{% endif %}"></span>
+                        <span id="status-text-cctv-1" class="font-semibold {% if classroom_state.cctv_1 %}text-red-300{% else %}text-slate-500{% endif %}">
+                            Status: {% if classroom_state.cctv_1 %}POWER ON (Online){% else %}POWER OFF (Standby){% endif %}
+                        </span>
+                    </div>
+                    <span class="text-[11px] text-slate-500">DB Column: <code class="text-red-400">cctv_1</code></span>
+                </div>
+            </div>
+
+            <!-- CCTV Camera 2 -->
+            <div id="card-cctv-2" class="p-5 rounded-xl bg-slate-900 border {% if classroom_state.cctv_2 %}border-red-500/50 shadow-lg shadow-red-500/5{% else %}border-slate-800{% endif %} transition duration-200">
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div id="icon-bg-cctv-2" class="w-12 h-12 rounded-xl flex items-center justify-center transition {% if classroom_state.cctv_2 %}bg-red-500/20 text-red-300 border border-red-500/40{% else %}bg-slate-800 text-slate-500 border border-slate-700/60{% endif %}">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-white text-base">Classroom CCTV 2</h3>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400 border border-slate-700">CAM-2</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">Rear Desks Wide-Angle Area</p>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="toggleCCTVPower('cam-2')" id="btn-cctv-2" class="px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm {% if classroom_state.cctv_2 %}bg-red-600 hover:bg-red-500 text-white border border-red-500{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700{% endif %}">
+                        <span id="btn-text-cctv-2">{% if classroom_state.cctv_2 %}POWER OFF{% else %}POWER ON{% endif %}</span>
+                    </button>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-slate-400">
+                    <div class="flex items-center space-x-1.5">
+                        <span id="dot-cctv-2" class="w-2 h-2 rounded-full {% if classroom_state.cctv_2 %}bg-red-500 animate-pulse{% else %}bg-slate-600{% endif %}"></span>
+                        <span id="status-text-cctv-2" class="font-semibold {% if classroom_state.cctv_2 %}text-red-300{% else %}text-slate-500{% endif %}">
+                            Status: {% if classroom_state.cctv_2 %}POWER ON (Online){% else %}POWER OFF (Standby){% endif %}
+                        </span>
+                    </div>
+                    <span class="text-[11px] text-slate-500">DB Column: <code class="text-red-400">cctv_2</code></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Hardware GPIO & Database Summary Card -->
     <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div class="flex items-center space-x-2">
@@ -210,7 +508,7 @@
             <span>Microcontroller Pinouts: Relay 1 (Pin 18) &bull; Relay 2 (Pin 19) &bull; Relay 3 (Pin 21) &bull; Relay 4 (Pin 22) &bull; Relay 5 (Pin 23)</span>
         </div>
         <div class="flex items-center space-x-3">
-            <span class="text-slate-500">DB Table: <strong class="text-slate-300">smart_devices</strong> &amp; <strong class="text-slate-300">classroom_device_states</strong></span>
+            <span class="text-slate-500">DB Tables: <strong class="text-slate-300">smart_devices</strong>, <strong class="text-slate-300">classroom_device_states</strong>, &amp; <strong class="text-slate-300">device_schedules</strong></span>
         </div>
     </div>
 </div>
@@ -218,6 +516,8 @@
 
 {% block scripts %}
 <script>
+let scheduleEnabled = true;
+
 // Smart Device Interaction Script (All ON / OFF)
 async function toggleDevice(deviceId) {
     try {
@@ -229,6 +529,69 @@ async function toggleDevice(deviceId) {
         }
     } catch (err) {
         console.error("Failed to toggle device:", err);
+    }
+}
+
+// ⏰ Manually test triggering the 7:00 PM auto shutoff
+async function testAutoShutoff() {
+    const btn = document.getElementById("btn-test-shutoff");
+    const originalText = btn.innerHTML;
+    btn.innerHTML = `<span class="animate-pulse">Shutting off...</span>`;
+    btn.disabled = true;
+
+    try {
+        const response = await fetch("/api/devices/schedule/trigger-test", { method: "POST" });
+        const data = await response.json();
+        if (data.success) {
+            if (data.classroom_state) {
+                updateMatrixUI(data.classroom_state);
+            }
+            // Update all 5 cards in the UI to OFF
+            ["light-1", "light-2", "fan-1", "fan-2", "fan-3"].forEach(id => {
+                const type = id.startsWith("light") ? "light" : "fan";
+                updateDeviceUI({ id: id, device_type: type, is_active: false, status: "OFF" });
+            });
+            // Update both CCTV cameras to POWER OFF and stop AI detection
+            cctv1Power = false;
+            cctv2Power = false;
+            updateCCTVUI("cctv-1", false);
+            updateCCTVUI("cctv-2", false);
+            updateAiDetectionUI(currentAiMode, false);
+        }
+    } catch (err) {
+        console.error("Auto shutoff test failed:", err);
+    } finally {
+        setTimeout(() => {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }, 600);
+    }
+}
+
+// Toggle schedule enable/disable
+async function toggleScheduleState() {
+    scheduleEnabled = !scheduleEnabled;
+    try {
+        await fetch("/api/devices/schedule", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: scheduleEnabled }),
+        });
+        const badge = document.getElementById("sched-status-badge");
+        const toggleBtn = document.getElementById("sched-toggle-btn");
+        if (scheduleEnabled) {
+            badge.className = "px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+            badge.textContent = "ACTIVE \u2022 7:00 PM";
+            toggleBtn.textContent = "Enabled (Click to Toggle)";
+            toggleBtn.className = "text-xs font-bold text-emerald-400 hover:underline";
+        } else {
+            badge.className = "px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-zinc-800 text-zinc-400 border border-zinc-700";
+            badge.textContent = "DISABLED";
+            toggleBtn.textContent = "Disabled (Click to Toggle)";
+            toggleBtn.className = "text-xs font-bold text-zinc-400 hover:underline";
+        }
+    } catch (err) {
+        console.error("Failed to toggle schedule:", err);
     }
 }
 
@@ -291,7 +654,7 @@ function updateDeviceUI(dev) {
             dot.className = "w-2 h-2 rounded-full bg-cyan-400 animate-pulse";
             statusText.className = "font-semibold text-cyan-300";
             statusText.textContent = "Status: ON";
-            blade.className = "w-6 h-6 spin-fan";
+            if (blade) blade.className = "w-6 h-6 spin-fan";
         } else {
             card.className = "p-5 rounded-xl bg-slate-900 border border-slate-800 transition duration-200";
             iconBg.className = "w-12 h-12 rounded-xl flex items-center justify-center transition bg-slate-800 text-slate-500 border border-slate-700/60";
@@ -300,7 +663,7 @@ function updateDeviceUI(dev) {
             dot.className = "w-2 h-2 rounded-full bg-slate-600";
             statusText.className = "font-semibold text-slate-500";
             statusText.textContent = "Status: OFF";
-            blade.className = "w-6 h-6";
+            if (blade) blade.className = "w-6 h-6";
         }
     }
 }
@@ -311,6 +674,9 @@ function updateMatrixUI(state) {
     const elF1 = document.getElementById("matrix-fan_1");
     const elF2 = document.getElementById("matrix-fan_2");
     const elF3 = document.getElementById("matrix-fan_3");
+    const elC1 = document.getElementById("matrix-cctv_1");
+    const elC2 = document.getElementById("matrix-cctv_2");
+    const elAiMode = document.getElementById("matrix-ai_mode");
     const elMode = document.getElementById("matrix-mode");
 
     if (elL1) {
@@ -333,8 +699,189 @@ function updateMatrixUI(state) {
         elF3.textContent = state.fan_3 ? "TRUE" : "FALSE";
         elF3.className = state.fan_3 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
     }
+    if (elC1 && state.cctv_1 !== undefined) {
+        elC1.textContent = state.cctv_1 ? "TRUE" : "FALSE";
+        elC1.className = state.cctv_1 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+    }
+    if (elC2 && state.cctv_2 !== undefined) {
+        elC2.textContent = state.cctv_2 ? "TRUE" : "FALSE";
+        elC2.className = state.cctv_2 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+    }
+    if (elAiMode && state.cctv_ai_mode) {
+        elAiMode.textContent = state.cctv_ai_mode.toUpperCase();
+    }
     if (elMode) {
         elMode.textContent = (state.control_mode || "MANUAL").toUpperCase();
+    }
+}
+
+// -------------------------------------------------------------
+// CCTV Power & AI Detection JavaScript Handlers
+// -------------------------------------------------------------
+let currentAiMode = "{{ classroom_state.cctv_ai_mode|default('both') }}";
+let currentAiActive = {{ 'true' if classroom_state.cctv_ai_active else 'false' }};
+let cctv1Power = {{ 'true' if classroom_state.cctv_1|default(true) else 'false' }};
+let cctv2Power = {{ 'true' if classroom_state.cctv_2|default(true) else 'false' }};
+
+function updateCCTVUI(camId, isPowerOn) {
+    const card = document.getElementById(`card-${camId}`);
+    const iconBg = document.getElementById(`icon-bg-${camId}`);
+    const btn = document.getElementById(`btn-${camId}`);
+    const btnText = document.getElementById(`btn-text-${camId}`);
+    const dot = document.getElementById(`dot-${camId}`);
+    const statusText = document.getElementById(`status-text-${camId}`);
+
+    if (isPowerOn) {
+        if (card) card.className = "p-5 rounded-xl bg-slate-900 border border-red-500/50 shadow-lg shadow-red-500/5 transition duration-200";
+        if (iconBg) iconBg.className = "w-12 h-12 rounded-xl flex items-center justify-center transition bg-red-500/20 text-red-300 border border-red-500/40";
+        if (btn) btn.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-red-600 hover:bg-red-500 text-white border border-red-500";
+        if (btnText) btnText.textContent = "POWER OFF";
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-red-500 animate-pulse";
+        if (statusText) {
+            statusText.className = "font-semibold text-red-300";
+            statusText.textContent = "Status: POWER ON (Online)";
+        }
+    } else {
+        if (card) card.className = "p-5 rounded-xl bg-slate-900 border border-slate-800 transition duration-200";
+        if (iconBg) iconBg.className = "w-12 h-12 rounded-xl flex items-center justify-center transition bg-slate-800 text-slate-500 border border-slate-700/60";
+        if (btn) btn.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700";
+        if (btnText) btnText.textContent = "POWER ON";
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-slate-600";
+        if (statusText) {
+            statusText.className = "font-semibold text-slate-500";
+            statusText.textContent = "Status: POWER OFF (Standby)";
+        }
+    }
+}
+
+async function toggleCCTVPower(camId) {
+    const isCam1 = camId === "cam-1";
+    const currentVal = isCam1 ? cctv1Power : cctv2Power;
+    const newVal = !currentVal;
+
+    try {
+        const res = await fetch("/api/devices/cctv/power", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ camera_id: camId, power: newVal })
+        });
+        const data = await res.json();
+        if (isCam1) {
+            cctv1Power = newVal;
+            updateCCTVUI("cctv-1", newVal);
+            const m1 = document.getElementById("matrix-cctv_1");
+            if (m1) {
+                m1.textContent = newVal ? "TRUE" : "FALSE";
+                m1.className = newVal ? "px-2 py-0.5 rounded text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+            }
+        } else {
+            cctv2Power = newVal;
+            updateCCTVUI("cctv-2", newVal);
+            const m2 = document.getElementById("matrix-cctv_2");
+            if (m2) {
+                m2.textContent = newVal ? "TRUE" : "FALSE";
+                m2.className = newVal ? "px-2 py-0.5 rounded text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+            }
+        }
+        if (!cctv1Power && !cctv2Power) {
+            updateAiDetectionUI(currentAiMode, false);
+        }
+    } catch (e) {
+        console.error("CCTV power toggle error:", e);
+    }
+}
+
+function updateAiDetectionUI(mode, active) {
+    currentAiMode = mode;
+    currentAiActive = active;
+
+    const badge = document.getElementById("ai-active-badge");
+    const btnStart = document.getElementById("btn-start-ai");
+    const btnEnd = document.getElementById("btn-end-ai");
+
+    if (badge) {
+        if (active) {
+            badge.className = "px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse";
+            badge.textContent = `● ACTIVE • RUNNING (${mode.toUpperCase()})`;
+        } else {
+            badge.className = "px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700";
+            badge.textContent = "○ STOPPED / IDLE";
+        }
+    }
+
+    if (btnStart && btnEnd) {
+        if (active) {
+            btnStart.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 flex items-center space-x-1.5";
+            btnEnd.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-slate-800 hover:bg-red-600 text-red-300 hover:text-white border border-slate-700 flex items-center space-x-1.5";
+        } else {
+            btnStart.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-500/20 flex items-center space-x-1.5";
+            btnEnd.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-red-600/30 text-red-300 border border-red-500/40 flex items-center space-x-1.5";
+        }
+    }
+
+    ["vaping", "smartphone", "both"].forEach(m => {
+        const opt = document.getElementById(`target-opt-${m}`);
+        if (opt) {
+            if (m === mode) {
+                opt.className = "p-3.5 rounded-xl border text-left transition bg-purple-950/40 border-purple-500 text-white shadow-md shadow-purple-500/10";
+            } else {
+                opt.className = "p-3.5 rounded-xl border text-left transition bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-white";
+            }
+        }
+    });
+
+    const mMode = document.getElementById("matrix-ai_mode");
+    if (mMode) mMode.textContent = mode.toUpperCase();
+}
+
+async function chooseDetectionTarget(mode) {
+    try {
+        const res = await fetch("/api/devices/cctv/detection", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mode: mode, active: true })
+        });
+        const data = await res.json();
+        updateAiDetectionUI(mode, true);
+        cctv1Power = true;
+        cctv2Power = true;
+        updateCCTVUI("cctv-1", true);
+        updateCCTVUI("cctv-2", true);
+        alert(`📹 CCTV AI Detection Started!\n\nTarget Behavior: ${mode.toUpperCase()}\nCamera Feeds: Both CAM-1 & CAM-2 Active.`);
+    } catch (e) {
+        console.error("Failed to update detection target:", e);
+    }
+}
+
+async function startDetection() {
+    try {
+        await fetch("/api/devices/cctv/detection", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mode: currentAiMode, active: true })
+        });
+        updateAiDetectionUI(currentAiMode, true);
+        cctv1Power = true;
+        cctv2Power = true;
+        updateCCTVUI("cctv-1", true);
+        updateCCTVUI("cctv-2", true);
+        alert(`▶ AI Vision Detection Started (Target: ${currentAiMode.toUpperCase()})`);
+    } catch (e) {
+        console.error("Start detection error:", e);
+    }
+}
+
+async function endDetection() {
+    try {
+        await fetch("/api/devices/cctv/detection", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ active: false })
+        });
+        updateAiDetectionUI(currentAiMode, false);
+        alert(`⏹ AI Vision Detection Ended / Stopped.`);
+    } catch (e) {
+        console.error("End detection error:", e);
     }
 }
 </script>

@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, current_app
-from app.routes.api import SAMPLE_CAMERAS, LOCAL_DEVICES, LOCAL_CLASSROOM_STATE
+from app.routes.api import SAMPLE_CAMERAS, LOCAL_DEVICES, LOCAL_CLASSROOM_STATE, LOCAL_SCHEDULE, LOCAL_INCIDENTS, purge_local_expired_incidents
 
 main_bp = Blueprint("main", __name__)
 
@@ -12,6 +12,7 @@ def index():
     online_cameras = sum(1 for c in SAMPLE_CAMERAS if c["status"] == "online")
     recording_cameras = sum(1 for c in SAMPLE_CAMERAS if c.get("recording"))
     active_devices = sum(1 for d in LOCAL_DEVICES if d["is_active"])
+    pending_incidents = sum(1 for i in LOCAL_INCIDENTS.values() if i.get("status") == "PENDING")
 
     return render_template(
         "index.html",
@@ -22,6 +23,7 @@ def index():
         devices=LOCAL_DEVICES,
         active_devices=active_devices,
         classroom_state=LOCAL_CLASSROOM_STATE,
+        pending_incidents=pending_incidents,
         backend_url=backend_url,
     )
 
@@ -33,25 +35,57 @@ def devices():
     lights = [d for d in LOCAL_DEVICES if d["device_type"] == "light"]
     fans = [d for d in LOCAL_DEVICES if d["device_type"] == "fan"]
     active_count = sum(1 for d in LOCAL_DEVICES if d["is_active"])
+    pending_incidents = sum(1 for i in LOCAL_INCIDENTS.values() if i.get("status") == "PENDING")
 
     return render_template(
         "devices.html",
         devices=LOCAL_DEVICES,
+        cameras=SAMPLE_CAMERAS,
         lights=lights,
         fans=fans,
         active_count=active_count,
+        classroom_state=LOCAL_CLASSROOM_STATE,
+        schedule=LOCAL_SCHEDULE,
+        pending_incidents=pending_incidents,
+        backend_url=backend_url,
+    )
+
+
+@main_bp.route("/incidents")
+@main_bp.route("/devices/incidents")
+def incidents():
+    """Smart Classroom AI Detection Incidents & Approvals tab/route."""
+    purge_local_expired_incidents()
+    backend_url = current_app.config.get("BACKEND_API_URL", "http://localhost:8000")
+    incidents_list = list(LOCAL_INCIDENTS.values())
+    incidents_list.sort(key=lambda x: x.get("detected_at", ""), reverse=True)
+    pending_list = [i for i in incidents_list if i.get("status") == "PENDING"]
+    approved_list = [i for i in incidents_list if i.get("status") == "APPROVED"]
+
+    return render_template(
+        "incidents.html",
+        incidents=incidents_list,
+        pending_incidents=pending_list,
+        approved_incidents=approved_list,
+        pending_count=len(pending_list),
+        approved_count=len(approved_list),
+        cameras=SAMPLE_CAMERAS,
+        devices=LOCAL_DEVICES,
         classroom_state=LOCAL_CLASSROOM_STATE,
         backend_url=backend_url,
     )
 
 
-
 @main_bp.route("/cameras")
 def cameras():
-    """Dedicated camera feeds page."""
+    """Dedicated camera feeds page with AI detection conductor."""
+    backend_url = current_app.config.get("BACKEND_API_URL", "http://localhost:8000")
+    pending_incidents = sum(1 for i in LOCAL_INCIDENTS.values() if i.get("status") == "PENDING")
     return render_template(
         "cameras.html",
         cameras=SAMPLE_CAMERAS,
+        pending_incidents=pending_incidents,
+        backend_url=backend_url,
     )
 
 

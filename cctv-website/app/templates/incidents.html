@@ -1,0 +1,628 @@
+{% extends "base.html" %}
+
+{% block title %}AI Detection Approvals &bull; Smart Classroom{% endblock %}
+
+{% block head %}
+<style>
+@media print {
+    body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+    }
+    header, footer, nav, .no-print {
+        display: none !important;
+    }
+    .print-only {
+        display: block !important;
+    }
+    .report-card {
+        border: 1px solid #cbd5e1 !important;
+        page-break-inside: avoid;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        box-shadow: none !important;
+    }
+}
+.print-only {
+    display: none;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header & Navigation Tabs -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
+                    Smart Classroom Hub
+                </span>
+                <span class="text-xs text-slate-500 font-mono">2 CCTV Cameras &bull; AI Vision Engine</span>
+            </div>
+            <h1 class="text-2xl font-bold text-white tracking-tight mt-1">AI Detection & Incident Approvals</h1>
+            <p class="text-sm text-slate-400">Review real-time CCTV detection alerts for Vaping and Unauthorized Smartphone Use</p>
+        </div>
+
+        <div class="flex items-center gap-2 no-print">
+            <!-- Fast Batch PDF Export -->
+            <button type="button" onclick="exportAllApprovedPDF()" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition">
+                <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                Export All Active (PDF)
+            </button>
+            <a href="{{ url_for('main.cameras') }}" class="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">
+                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                CCTV Feeds
+            </a>
+        </div>
+    </div>
+
+    <!-- Smart Classroom Tab Navigation -->
+    <div class="flex items-center space-x-2 border-b border-slate-800 pb-3 no-print">
+        <a href="{{ url_for('main.devices') }}" class="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition">
+            <svg class="w-4 h-4 mr-2 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            Device Controls (2 Lights, 3 Fans)
+        </a>
+        <a href="{{ url_for('main.incidents') }}" class="inline-flex items-center px-4 py-2 rounded-lg text-sm font-semibold bg-red-600/20 text-red-300 border border-red-500/30">
+            <svg class="w-4 h-4 mr-2 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            AI Detection Approvals
+            <span id="tab-pending-badge" class="ml-2 px-2 py-0.5 rounded-full text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/30">
+                {{ pending_count }} Pending
+            </span>
+        </a>
+    </div>
+
+    <!-- 3-Day Retention Policy Notice Banner -->
+    <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-slate-400 no-print">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-indigo-500/10 text-indigo-400 rounded-lg border border-indigo-500/20">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            </div>
+            <div>
+                <span class="text-white font-semibold">Incident Lifecycle & Privacy Policy:</span>
+                Approved violations are retained for <strong class="text-indigo-300">3 days</strong> (exportable as PDF) and automatically purged thereafter. Declined notifications are <strong class="text-red-400">permanently deleted immediately</strong>.
+            </div>
+        </div>
+        <div class="flex items-center space-x-2 font-mono">
+            <span class="px-2.5 py-1 rounded bg-slate-800 text-slate-300">Retention: 72 Hours</span>
+            <span class="px-2.5 py-1 rounded bg-slate-800 text-slate-300">Cameras: 2 Active</span>
+        </div>
+    </div>
+
+    <!-- Summary Statistics Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 no-print">
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-mono uppercase text-slate-400">Awaiting Approval</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span id="stat-pending" class="text-2xl font-bold text-red-400">{{ pending_count }}</span>
+                <span class="text-xs text-slate-500 font-mono">notifications</span>
+            </div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-mono uppercase text-slate-400">Approved (Active Archive)</span>
+                <span class="p-1 rounded bg-emerald-500/10 text-emerald-400 text-xs">3-Day Window</span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span id="stat-approved" class="text-2xl font-bold text-emerald-400">{{ approved_count }}</span>
+                <span class="text-xs text-slate-500 font-mono">verified violations</span>
+            </div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-mono uppercase text-slate-400">AI Detection Engine</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300">2 Classes</span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-sm font-bold text-white">Vaping &bull; Smartphone</span>
+                <span class="text-xs text-slate-400 font-mono">on 2 CCTV feeds</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 1: PENDING APPROVAL NOTIFICATIONS (Incoming Queue) -->
+    <!-- ========================================================= -->
+    <div class="space-y-4 no-print">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <h2 class="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+                    <span>Pending Approval Queue</span>
+                    <span id="pending-badge-counter" class="px-2 py-0.5 rounded text-xs font-bold font-mono bg-red-500/20 text-red-400 border border-red-500/30">
+                        {{ pending_count }}
+                    </span>
+                </h2>
+                <span class="text-xs text-slate-500">&bull; Review screenshot to Approve (Save 3 days) or Decline (Delete immediately)</span>
+            </div>
+        </div>
+
+        {% if pending_incidents %}
+        <div id="pending-incidents-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {% for inc in pending_incidents %}
+            <div id="incident-card-{{ inc.id }}" class="bg-slate-900 border-2 border-red-500/30 rounded-xl overflow-hidden shadow-lg shadow-red-500/5 transition hover:border-red-500/60">
+                <!-- CCTV Screenshot Preview with Bounding Box -->
+                <div class="relative bg-black aspect-video overflow-hidden group cursor-pointer" onclick="openScreenshotModal('{{ inc.id }}')">
+                    <img id="img-{{ inc.id }}" src="{{ inc.screenshot_url }}" alt="CCTV Violation Screenshot" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                        <span class="px-3 py-1.5 rounded-lg bg-black/80 text-white text-xs font-semibold border border-white/20 flex items-center space-x-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
+                            <span>Inspect Screenshot</span>
+                        </span>
+                    </div>
+                    <!-- Badges on Preview -->
+                    <div class="absolute top-2 left-2 flex items-center space-x-1.5">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-bold font-mono {% if 'vape' in inc.violation_type|lower %}bg-red-600 text-white{% else %}bg-amber-600 text-white{% endif %} shadow">
+                            {{ inc.violation_type }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-black/70 text-slate-200 border border-white/10">
+                            {{ inc.confidence }}% AI Conf.
+                        </span>
+                    </div>
+                    <div class="absolute top-2 right-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-500/90 text-white animate-pulse">
+                            AWAITING APPROVAL
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Incident Details & Metadata -->
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <span class="text-xs font-mono text-slate-500">{{ inc.id }}</span>
+                            <h3 class="text-sm font-bold text-white mt-0.5">{{ inc.camera_name }}</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">{{ inc.notes|default('Detected by CCTV AI Vision Engine') }}</p>
+                        </div>
+                        <span class="text-xs font-mono text-slate-400 bg-slate-800 px-2 py-1 rounded">
+                            {{ inc.detected_at[:19]|replace('T', ' ') }}
+                        </span>
+                    </div>
+
+                    <!-- User Action Approval Buttons -->
+                    <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+                        <button type="button" onclick="declineIncident('{{ inc.id }}')" class="flex-1 px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/20 hover:border-red-600 transition flex items-center justify-center space-x-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            <span>Decline (Delete Immediately)</span>
+                        </button>
+                        <button type="button" onclick="approveIncident('{{ inc.id }}')" class="flex-1 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition flex items-center justify-center space-x-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Approve Violation (Save 3 Days)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div id="no-pending-box" class="p-8 text-center rounded-xl bg-slate-900 border border-slate-800 text-slate-400">
+            <svg class="w-10 h-10 mx-auto text-emerald-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <p class="text-sm font-semibold text-white">No Pending Approvals</p>
+            <p class="text-xs text-slate-500 mt-1">All incoming CCTV detections have been reviewed.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 2: APPROVED INCIDENTS ARCHIVE (3-Day Retention & PDF) -->
+    <!-- ========================================================= -->
+    <div class="space-y-4 no-print pt-4 border-t border-slate-800">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+                    <span>Approved Violations Archive</span>
+                    <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                        {{ approved_count }} Active Records
+                    </span>
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">Records are maintained for 3 days from approval date, with one-click PDF export.</p>
+            </div>
+            <button type="button" onclick="purgeExpiredRecords()" class="text-xs font-mono text-slate-400 hover:text-white flex items-center space-x-1 bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                <span>Run 3-Day Cleanup Check</span>
+            </button>
+        </div>
+
+        <div id="approved-incidents-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {% for inc in approved_incidents %}
+            <div id="approved-card-{{ inc.id }}" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm hover:border-slate-700 transition space-y-3">
+                <!-- Screenshot Thumbnail -->
+                <div class="relative bg-black aspect-video overflow-hidden cursor-pointer" onclick="openScreenshotModal('{{ inc.id }}')">
+                    <img id="img-{{ inc.id }}" src="{{ inc.screenshot_url }}" alt="Violation Screenshot" class="w-full h-full object-cover">
+                    <div class="absolute top-2 left-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold font-mono {% if 'vape' in inc.violation_type|lower %}bg-red-600 text-white{% else %}bg-amber-600 text-white{% endif %}">
+                            {{ inc.violation_type }}
+                        </span>
+                    </div>
+                    <div class="absolute bottom-2 right-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-600/90 text-white font-bold">
+                            APPROVED
+                        </span>
+                    </div>
+                </div>
+
+                <div class="p-4 pt-0 space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-mono text-slate-500">{{ inc.id }}</span>
+                        <span class="text-emerald-400 font-mono text-[11px]">{{ inc.confidence }}% Confidence</span>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-white">{{ inc.camera_name }}</h4>
+                        <p class="text-xs text-slate-400 mt-0.5">{{ inc.notes|default('Violation confirmed by administrator') }}</p>
+                    </div>
+
+                    <!-- 3-Day Retention Countdown Display -->
+                    <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-xs">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="text-slate-400 flex items-center">
+                                <svg class="w-3.5 h-3.5 mr-1 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                3-Day Retention
+                            </span>
+                            <span id="countdown-{{ inc.id }}" class="text-indigo-300 font-bold">Calculating...</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="progress-{{ inc.id }}" class="h-full bg-indigo-500 rounded-full" style="width: 85%;"></div>
+                        </div>
+                        <span class="text-[10px] text-slate-500 block">Auto-deletes after 72 hours</span>
+                    </div>
+
+                    <!-- PDF Export Button -->
+                    <div class="pt-2 flex items-center justify-between gap-2">
+                        <button type="button" onclick="exportSinglePDF('{{ inc.id }}')" class="flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition flex items-center justify-center space-x-1 shadow-sm">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            <span>Export as PDF</span>
+                        </button>
+                        <button type="button" onclick="deleteIncidentManually('{{ inc.id }}')" title="Delete Record Early" class="p-1.5 rounded-lg bg-slate-800 hover:bg-red-600 text-slate-400 hover:text-white transition border border-slate-700">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 3: SIMULATE AI CCTV DETECTION (Quick Trigger Bar)  -->
+    <!-- ========================================================= -->
+    <div class="p-5 rounded-xl bg-gradient-to-r from-slate-900 via-slate-900 to-purple-950/20 border border-purple-500/20 space-y-3 no-print">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white">CCTV AI Detection Conductor</h3>
+                    <p class="text-xs text-slate-400">Trigger simulated detection from Camera 1 or Camera 2 to generate notifications</p>
+                </div>
+            </div>
+            <span class="text-xs font-mono text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
+                AI Vision Model Online
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2">
+            <div>
+                <label class="text-[11px] font-mono text-slate-400 block mb-1">Target Camera (2 CCTVs)</label>
+                <select id="sim-camera" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    <option value="cam-1">Classroom CCTV 1 (Front Board)</option>
+                    <option value="cam-2">Classroom CCTV 2 (Rear Angle)</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-[11px] font-mono text-slate-400 block mb-1">Violation Class</label>
+                <select id="sim-violation" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    <option value="Vaping">Vaping (E-Cigarette)</option>
+                    <option value="Unauthorized Use of Smartphone">Unauthorized Use of Smartphone</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-[11px] font-mono text-slate-400 block mb-1">AI Confidence (%)</label>
+                <input type="number" id="sim-confidence" value="94.8" min="70" max="99.9" step="0.1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono">
+            </div>
+            <div class="flex items-end">
+                <button type="button" onclick="triggerSimulatedDetection()" id="btn-trigger-detection" class="w-full py-1.5 px-3 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white transition flex items-center justify-center space-x-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
+                    <span>Conduct Detection</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL: HIGH RESOLUTION SCREENSHOT INSPECTOR               -->
+<!-- ========================================================= -->
+<div id="screenshot-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl space-y-4 p-5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <span id="modal-violation-title">Violation Screenshot</span>
+                    <span id="modal-conf-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-500/20 text-red-300">95.4% Conf.</span>
+                </h3>
+                <p id="modal-camera-info" class="text-xs text-slate-400 mt-0.5 font-mono">Camera details</p>
+            </div>
+            <button type="button" onclick="closeScreenshotModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <div class="bg-black rounded-xl overflow-hidden border border-slate-800 aspect-video flex items-center justify-center">
+            <img id="modal-img" src="" alt="Full Resolution Snapshot" class="w-full h-full object-contain">
+        </div>
+
+        <div class="flex items-center justify-between pt-2 text-xs">
+            <span class="text-slate-500 font-mono">Timestamp: <span id="modal-timestamp">--</span></span>
+            <button type="button" onclick="closeScreenshotModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- PRINTABLE INCIDENT REPORT TEMPLATE (For PDF Export)       -->
+<!-- ========================================================= -->
+<div id="pdf-report-container" class="print-only p-8 max-w-4xl mx-auto bg-white text-slate-900 font-sans space-y-6">
+    <!-- Institutional Header -->
+    <div class="border-b-2 border-slate-900 pb-4 flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 uppercase">Classroom Surveillance & Security</h1>
+            <p class="text-sm text-slate-600 font-medium">Smart Classroom AI Detection & Incident Violation Report</p>
+            <p class="text-xs text-slate-500 font-mono mt-1">Automated System &bull; 2-Camera CCTV Network &bull; 3-Day Retention Archive</p>
+        </div>
+        <div class="text-right font-mono text-xs text-slate-600">
+            <div class="font-bold text-sm text-slate-900" id="pdf-report-id">INC-REPORT</div>
+            <div>Generated: <span id="pdf-report-date">--</span></div>
+            <div class="mt-1 inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">VERIFIED APPROVED</div>
+        </div>
+    </div>
+
+    <!-- Violation Details Table -->
+    <div class="grid grid-cols-2 gap-4 text-xs">
+        <div class="p-3 bg-slate-50 rounded border border-slate-200 space-y-1">
+            <span class="text-slate-500 font-semibold uppercase block">Detected Violation Category</span>
+            <span id="pdf-violation-type" class="text-sm font-bold text-red-600 block">Vaping</span>
+            <span class="text-slate-600">AI Confidence Rating: <strong id="pdf-confidence">95.4%</strong></span>
+        </div>
+        <div class="p-3 bg-slate-50 rounded border border-slate-200 space-y-1">
+            <span class="text-slate-500 font-semibold uppercase block">Monitoring CCTV Camera</span>
+            <span id="pdf-camera-name" class="text-sm font-bold text-slate-900 block">Classroom CCTV 1</span>
+            <span class="text-slate-600">Detection Timestamp: <strong id="pdf-detected-at">--</strong></span>
+        </div>
+    </div>
+
+    <!-- Official High-Resolution Screenshot -->
+    <div class="space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Photographic Evidence Snapshot (Bounding Box Verified)</span>
+        <div class="border border-slate-300 rounded overflow-hidden aspect-video bg-black flex items-center justify-center">
+            <img id="pdf-screenshot-img" src="" alt="Evidence Screenshot" class="w-full h-full object-contain">
+        </div>
+    </div>
+
+    <!-- Approval & Retention Metadata -->
+    <div class="p-3 bg-slate-50 rounded border border-slate-200 text-xs space-y-1">
+        <span class="font-bold text-slate-900">Incident Review & Retention Notice:</span>
+        <p class="text-slate-600">This violation was verified and approved by <strong id="pdf-reviewer">Classroom Administrator</strong>. In accordance with thesis institutional retention policy, this digital evidence record will be permanently deleted after 3 days on <strong id="pdf-expires-at">--</strong>.</p>
+    </div>
+
+    <!-- Formal Sign-Off Footer -->
+    <div class="pt-8 border-t border-slate-300 grid grid-cols-2 gap-8 text-xs">
+        <div>
+            <div class="border-b border-slate-400 pb-1 mb-1 font-mono text-slate-400">__________________________________________</div>
+            <span class="font-bold text-slate-800">Security / Faculty Proctor Signature</span>
+        </div>
+        <div class="text-right">
+            <div class="border-b border-slate-400 pb-1 mb-1 font-mono text-slate-400">__________________________________________</div>
+            <span class="font-bold text-slate-800">Department Head Acknowledgment</span>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Data store for client-side interactions
+const INCIDENTS_DATA = {{ incidents | tojson }};
+
+// 1. Calculate and update 3-day retention countdowns
+function updateRetentionCountdowns() {
+    const now = new Date();
+    INCIDENTS_DATA.forEach(inc => {
+        if (inc.status === "APPROVED" && inc.expires_at) {
+            const expDt = new Date(inc.expires_at);
+            const diffMs = expDt - now;
+            const el = document.getElementById(`countdown-${inc.id}`);
+            const prog = document.getElementById(`progress-${inc.id}`);
+
+            if (diffMs <= 0) {
+                if (el) el.textContent = "Expired (Purged)";
+                if (prog) prog.style.width = "0%";
+            } else {
+                const totalHours = 72; // 3 days
+                const hoursLeft = Math.floor(diffMs / (1000 * 60 * 60));
+                const daysLeft = Math.floor(hoursLeft / 24);
+                const remHours = hoursLeft % 24;
+                const minutesLeft = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+
+                if (el) el.textContent = `${daysLeft}d ${remHours}h ${minutesLeft}m remaining`;
+                if (prog) {
+                    const percent = Math.min(100, Math.max(0, (hoursLeft / totalHours) * 100));
+                    prog.style.width = `${percent}%`;
+                }
+            }
+        }
+    });
+}
+updateRetentionCountdowns();
+setInterval(updateRetentionCountdowns, 30000);
+
+// 2. Screenshot Modal Handler
+function openScreenshotModal(incId) {
+    const inc = INCIDENTS_DATA.find(i => i.id === incId);
+    if (!inc) return;
+
+    document.getElementById("modal-violation-title").textContent = inc.violation_type;
+    document.getElementById("modal-conf-badge").textContent = `${inc.confidence}% Conf.`;
+    document.getElementById("modal-camera-info").textContent = `${inc.camera_name} &bull; ${inc.id}`;
+    document.getElementById("modal-timestamp").textContent = inc.detected_at.replace("T", " ").substring(0, 19);
+    document.getElementById("modal-img").src = inc.screenshot_url;
+
+    document.getElementById("screenshot-modal").classList.remove("hidden");
+}
+
+function closeScreenshotModal() {
+    document.getElementById("screenshot-modal").classList.add("hidden");
+}
+
+// 3. Approve Incident (Saves with 3 days retention)
+async function approveIncident(incId) {
+    try {
+        const res = await fetch(`/api/incidents/${incId}/approve`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reviewer: "Security Administrator", notes: "Approved by proctor" })
+        });
+        if (res.ok) {
+            alert(`✅ Incident ${incId} Approved!\nSaved to 3-day retention archive. Ready for PDF export.`);
+            window.location.reload();
+        } else {
+            alert("Error approving incident");
+        }
+    } catch (e) {
+        alert("Network error: " + e.message);
+    }
+}
+
+// 4. Decline Incident (Deletes immediately)
+async function declineIncident(incId) {
+    if (!confirm(`Are you sure you want to decline ${incId}?\n\nThis incident and screenshot will be DELETED IMMEDIATELY!`)) {
+        return;
+    }
+    try {
+        const res = await fetch(`/api/incidents/${incId}/decline`, { method: "POST" });
+        if (res.ok) {
+            alert(`🗑️ Incident ${incId} declined and permanently deleted immediately.`);
+            window.location.reload();
+        } else {
+            alert("Error declining incident");
+        }
+    } catch (e) {
+        alert("Network error: " + e.message);
+    }
+}
+
+// 5. Delete incident manually
+async function deleteIncidentManually(incId) {
+    if (!confirm(`Delete record ${incId} now?`)) return;
+    try {
+        const res = await fetch(`/api/incidents/${incId}`, { method: "DELETE" });
+        if (res.ok) {
+            window.location.reload();
+        }
+    } catch (e) {
+        alert("Error: " + e.message);
+    }
+}
+
+// 6. 3-Day Cleanup Check
+async function purgeExpiredRecords() {
+    try {
+        const res = await fetch("/api/incidents/cleanup", { method: "POST" });
+        const data = await res.json();
+        alert(`Cleanup complete: ${data.purged_count || 0} expired records purged.`);
+        window.location.reload();
+    } catch (e) {
+        alert("Cleanup error: " + e.message);
+    }
+}
+
+// 7. PDF Export Functionality
+function exportSinglePDF(incId) {
+    const inc = INCIDENTS_DATA.find(i => i.id === incId);
+    if (!inc) return;
+
+    // Populate print template
+    document.getElementById("pdf-report-id").textContent = inc.id;
+    document.getElementById("pdf-report-date").textContent = new Date().toLocaleString();
+    document.getElementById("pdf-violation-type").textContent = inc.violation_type;
+    document.getElementById("pdf-confidence").textContent = `${inc.confidence}%`;
+    document.getElementById("pdf-camera-name").textContent = inc.camera_name;
+    document.getElementById("pdf-detected-at").textContent = inc.detected_at.replace("T", " ").substring(0, 19);
+    document.getElementById("pdf-screenshot-img").src = inc.screenshot_url;
+    document.getElementById("pdf-reviewer").textContent = inc.reviewer || "Classroom Administrator";
+    document.getElementById("pdf-expires-at").textContent = (inc.expires_at || "in 3 days").replace("T", " ").substring(0, 19);
+
+    const reportElem = document.getElementById("pdf-report-container");
+    reportElem.classList.remove("print-only");
+
+    // Use html2pdf if available, otherwise trigger print
+    if (typeof html2pdf !== "undefined") {
+        const opt = {
+            margin:       0.4,
+            filename:     `Incident_Report_${inc.id}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2 },
+            jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(reportElem).save().then(() => {
+            reportElem.classList.add("print-only");
+        }).catch(() => {
+            window.print();
+            reportElem.classList.add("print-only");
+        });
+    } else {
+        window.print();
+        reportElem.classList.add("print-only");
+    }
+}
+
+function exportAllApprovedPDF() {
+    const approved = INCIDENTS_DATA.filter(i => i.status === "APPROVED");
+    if (approved.length === 0) {
+        alert("No approved records available to export as PDF.");
+        return;
+    }
+    exportSinglePDF(approved[0].id);
+}
+
+// 8. Trigger Simulated AI CCTV Detection (Vaping & Smartphone)
+async function triggerSimulatedDetection() {
+    const btn = document.getElementById("btn-trigger-detection");
+    btn.disabled = true;
+    btn.innerHTML = `<span>Conducting Vision Analysis...</span>`;
+
+    const camId = document.getElementById("sim-camera").value;
+    const violation = document.getElementById("sim-violation").value;
+    const confidence = parseFloat(document.getElementById("sim-confidence").value) || 94.5;
+
+    try {
+        const res = await fetch("/api/incidents/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                camera_id: camId,
+                violation_type: violation,
+                confidence: confidence,
+                notes: `Simulated detection on ${camId}: ${violation}`
+            })
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            alert(`🚨 AI Detection Event Dispatched!\n\nCaptured Screenshot for ${data.violation_type} on ${data.camera_name}.\nIncident ${data.id} is now PENDING your approval.`);
+            window.location.reload();
+        } else {
+            alert("Error dispatching detection event");
+        }
+    } catch (e) {
+        alert("Error: " + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg><span>Conduct Detection</span>`;
+    }
+}
+</script>
+{% endblock %}

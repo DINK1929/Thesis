@@ -6,6 +6,8 @@
     <title>{% block title %}CCTV Surveillance Hub{% endblock %}</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2pdf for direct PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block head %}{% endblock %}
 </head>
@@ -31,7 +33,14 @@
                             Smart Devices
                         </span>
                     </a>
-                    <a href="{{ url_for('main.cameras') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.cameras' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Cameras</a>
+                    <a href="{{ url_for('main.incidents') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.incidents' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">
+                        <span class="inline-flex items-center">
+                            <span class="w-2 h-2 rounded-full bg-red-500 mr-1.5 animate-ping"></span>
+                            AI Approvals
+                            <span id="nav-pending-badge" class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30">!</span>
+                        </span>
+                    </a>
+                    <a href="{{ url_for('main.cameras') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.cameras' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Cameras (2 Feeds)</a>
                     <a href="{{ url_for('main.logs') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.logs' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Event Logs</a>
                     <a href="{{ url_for('main.settings') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.settings' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Settings</a>
                 </nav>
