@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes import health
+from app.api.routes import health, devices
 from app.core.config import settings
 
 
@@ -36,6 +36,10 @@ def create_application() -> FastAPI:
     # Direct health check (/health) and versioned health check (/api/v1/health)
     application.include_router(health.router)
     application.include_router(health.router, prefix=settings.API_V1_STR)
+
+    # Smart Devices endpoints (/devices and /api/v1/devices)
+    application.include_router(devices.router)
+    application.include_router(devices.router, prefix=settings.API_V1_STR)
 
     @application.get("/", tags=["Root"])
     async def root():

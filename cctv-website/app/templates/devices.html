@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+
+{% block title %}Smart Devices &bull; Classroom Automation{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                    Smart Classroom
+                </span>
+                <span class="text-xs text-slate-500 font-mono">5 Relay Hardware Nodes</span>
+            </div>
+            <h1 class="text-2xl font-bold text-white tracking-tight mt-1">Smart Devices Control Center</h1>
+            <p class="text-sm text-slate-400">Direct database status &amp; binary ON/OFF controls for 2 Lights and 3 E-Fans</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Mode Selector -->
+            <div class="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-1">
+                <button type="button" id="btn-mode-manual" onclick="setControlMode('manual')" class="px-3 py-1 rounded text-xs font-semibold transition {% if classroom_state.control_mode == 'manual' %}bg-blue-600 text-white{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Manual
+                </button>
+                <button type="button" id="btn-mode-auto" onclick="setControlMode('automatic')" class="px-3 py-1 rounded text-xs font-semibold transition {% if classroom_state.control_mode == 'automatic' %}bg-emerald-600 text-white{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Auto (CCTV AI)
+                </button>
+            </div>
+
+            <a href="{{ backend_url }}/docs" target="_blank" class="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">
+                <svg class="w-3.5 h-3.5 mr-1 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                FastAPI Swagger
+            </a>
+        </div>
+    </div>
+
+    <!-- Live Database Column Matrix Card -->
+    <div class="p-5 rounded-xl bg-slate-900/90 border border-slate-800 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="p-1.5 bg-blue-500/10 text-blue-400 rounded-md">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3V7c0-2-1.5-3-3.5-3h-9C5.5 4 4 5 4 7z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 11h6M9 15h4"></path></svg>
+                </span>
+                <div>
+                    <h2 class="text-sm font-semibold text-white">Database Column State Matrix (<code class="text-xs text-blue-400 font-mono">classroom_device_states</code>)</h2>
+                    <p class="text-xs text-slate-400">PostgreSQL row columns with binary ON/OFF states for all 5 devices</p>
+                </div>
+            </div>
+            <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
+                Table: classroom_device_states
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-800 text-left font-mono text-xs">
+                <thead>
+                    <tr class="bg-slate-950/60 text-slate-400">
+                        <th class="py-2 px-3 font-medium">room_id</th>
+                        <th class="py-2 px-3 font-medium text-amber-300">light_1</th>
+                        <th class="py-2 px-3 font-medium text-amber-300">light_2</th>
+                        <th class="py-2 px-3 font-medium text-cyan-300">fan_1</th>
+                        <th class="py-2 px-3 font-medium text-cyan-300">fan_2</th>
+                        <th class="py-2 px-3 font-medium text-cyan-300">fan_3</th>
+                        <th class="py-2 px-3 font-medium text-purple-300">control_mode</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-2.5 px-3 text-slate-300">{{ classroom_state.room_id }}</td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-light_1" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.light_1 %}bg-amber-500/20 text-amber-300 border border-amber-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
+                                {{ classroom_state.light_1 | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-light_2" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.light_2 %}bg-amber-500/20 text-amber-300 border border-amber-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
+                                {{ classroom_state.light_2 | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-fan_1" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.fan_1 %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
+                                {{ classroom_state.fan_1 | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-fan_2" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.fan_2 %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
+                                {{ classroom_state.fan_2 | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-fan_3" class="px-2 py-0.5 rounded text-[11px] font-bold {% if classroom_state.fan_3 %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/30{% else %}bg-slate-800 text-slate-500{% endif %}">
+                                {{ classroom_state.fan_3 | string | upper }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span id="matrix-mode" class="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                                {{ classroom_state.control_mode | upper }}
+                            </span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Section: 2 Lights Control -->
+    <div>
+        <div class="flex items-center space-x-2 mb-3">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <h2 class="text-base font-semibold text-white">Classroom Lighting (2 Lights)</h2>
+            <span class="text-xs font-mono text-slate-500">Relay Channels 1 &amp; 2</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {% for light in lights %}
+            <div id="card-{{ light.id }}" class="p-5 rounded-xl bg-slate-900 border {% if light.is_active %}border-amber-500/50 shadow-lg shadow-amber-500/5{% else %}border-slate-800{% endif %} transition duration-200">
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div id="icon-bg-{{ light.id }}" class="w-12 h-12 rounded-xl flex items-center justify-center transition {% if light.is_active %}bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-inner{% else %}bg-slate-800 text-slate-500 border border-slate-700/60{% endif %}">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                                <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.34.208-.646.477-.859A4 4 0 106 10c0 .99.362 1.897.962 2.593.284.327.464.74.476 1.182h4.562z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-white text-base">{{ light.name }}</h3>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400 border border-slate-700">
+                                    GPIO {{ light.pin_gpio }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">{{ light.location }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Power Toggle Button -->
+                    <button type="button" onclick="toggleDevice('{{ light.id }}')" id="btn-{{ light.id }}" class="px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm {% if light.is_active %}bg-amber-500 hover:bg-amber-400 text-slate-950 border border-amber-400{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700{% endif %}">
+                        <span id="btn-text-{{ light.id }}">{% if light.is_active %}TURN OFF{% else %}TURN ON{% endif %}</span>
+                    </button>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-slate-400">
+                    <div class="flex items-center space-x-1.5">
+                        <span id="dot-{{ light.id }}" class="w-2 h-2 rounded-full {% if light.is_active %}bg-amber-400 animate-pulse{% else %}bg-slate-600{% endif %}"></span>
+                        <span id="status-text-{{ light.id }}" class="font-semibold {% if light.is_active %}text-amber-300{% else %}text-slate-500{% endif %}">
+                            Status: {{ light.status }}
+                        </span>
+                    </div>
+                    <span class="text-[11px] text-slate-500">DB Column: <code class="text-amber-400">{% if light.id == 'light-1' %}light_1{% else %}light_2{% endif %}</code></span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Section: 3 E-Fans Control (ON / OFF) -->
+    <div>
+        <div class="flex items-center space-x-2 mb-3">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+            <h2 class="text-base font-semibold text-white">Classroom Ventilation (3 E-Fans)</h2>
+            <span class="text-xs font-mono text-slate-500">Relay Channels 3, 4 &amp; 5 (ON / OFF)</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {% for fan in fans %}
+            <div id="card-{{ fan.id }}" class="p-5 rounded-xl bg-slate-900 border {% if fan.is_active %}border-cyan-500/50 shadow-lg shadow-cyan-500/5{% else %}border-slate-800{% endif %} transition duration-200">
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center space-x-3">
+                        <!-- Fan Spinner Icon -->
+                        <div id="icon-bg-{{ fan.id }}" class="w-12 h-12 rounded-xl flex items-center justify-center transition {% if fan.is_active %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-inner{% else %}bg-slate-800 text-slate-500 border border-slate-700/60{% endif %}">
+                            <svg id="fan-blade-{{ fan.id }}" class="w-6 h-6 {% if fan.is_active %}spin-fan{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-white text-base">{{ fan.name }}</h3>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400 border border-slate-700">
+                                    GPIO {{ fan.pin_gpio }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">{{ fan.location }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Fan Power Toggle Button -->
+                    <button type="button" onclick="toggleDevice('{{ fan.id }}')" id="btn-{{ fan.id }}" class="px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm {% if fan.is_active %}bg-cyan-500 hover:bg-cyan-400 text-slate-950 border border-cyan-400{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700{% endif %}">
+                        <span id="btn-text-{{ fan.id }}">{% if fan.is_active %}TURN OFF{% else %}TURN ON{% endif %}</span>
+                    </button>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-slate-400">
+                    <div class="flex items-center space-x-1.5">
+                        <span id="dot-{{ fan.id }}" class="w-2 h-2 rounded-full {% if fan.is_active %}bg-cyan-400 animate-pulse{% else %}bg-slate-600{% endif %}"></span>
+                        <span id="status-text-{{ fan.id }}" class="font-semibold {% if fan.is_active %}text-cyan-300{% else %}text-slate-500{% endif %}">
+                            Status: {{ fan.status }}
+                        </span>
+                    </div>
+                    <span class="text-[11px] text-slate-500">DB Column: <code class="text-cyan-400">{% if fan.id == 'fan-1' %}fan_1{% elif fan.id == 'fan-2' %}fan_2{% else %}fan_3{% endif %}</code></span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Hardware GPIO & Database Summary Card -->
+    <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center space-x-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Microcontroller Pinouts: Relay 1 (Pin 18) &bull; Relay 2 (Pin 19) &bull; Relay 3 (Pin 21) &bull; Relay 4 (Pin 22) &bull; Relay 5 (Pin 23)</span>
+        </div>
+        <div class="flex items-center space-x-3">
+            <span class="text-slate-500">DB Table: <strong class="text-slate-300">smart_devices</strong> &amp; <strong class="text-slate-300">classroom_device_states</strong></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Smart Device Interaction Script (All ON / OFF)
+async function toggleDevice(deviceId) {
+    try {
+        const response = await fetch(`/api/devices/${deviceId}/toggle`, { method: "POST" });
+        const data = await response.json();
+        if (data.success) {
+            updateDeviceUI(data.device);
+            if (data.classroom_state) updateMatrixUI(data.classroom_state);
+        }
+    } catch (err) {
+        console.error("Failed to toggle device:", err);
+    }
+}
+
+async function setControlMode(mode) {
+    try {
+        const response = await fetch("/api/devices/classroom/state", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ control_mode: mode }),
+        });
+        const state = await response.json();
+        updateMatrixUI(state);
+        const btnManual = document.getElementById("btn-mode-manual");
+        const btnAuto = document.getElementById("btn-mode-auto");
+        if (mode === "automatic") {
+            btnAuto.className = "px-3 py-1 rounded text-xs font-semibold transition bg-emerald-600 text-white";
+            btnManual.className = "px-3 py-1 rounded text-xs font-semibold transition text-slate-400 hover:text-white";
+        } else {
+            btnManual.className = "px-3 py-1 rounded text-xs font-semibold transition bg-blue-600 text-white";
+            btnAuto.className = "px-3 py-1 rounded text-xs font-semibold transition text-slate-400 hover:text-white";
+        }
+    } catch (err) {
+        console.error("Failed to update mode:", err);
+    }
+}
+
+function updateDeviceUI(dev) {
+    const card = document.getElementById(`card-${dev.id}`);
+    const dot = document.getElementById(`dot-${dev.id}`);
+    const statusText = document.getElementById(`status-text-${dev.id}`);
+    const iconBg = document.getElementById(`icon-bg-${dev.id}`);
+    const btn = document.getElementById(`btn-${dev.id}`);
+    const btnText = document.getElementById(`btn-text-${dev.id}`);
+
+    if (dev.device_type === "light") {
+        if (dev.is_active) {
+            card.className = "p-5 rounded-xl bg-slate-900 border border-amber-500/50 shadow-lg shadow-amber-500/5 transition duration-200";
+            iconBg.className = "w-12 h-12 rounded-xl flex items-center justify-center transition bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-inner";
+            btn.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-amber-500 hover:bg-amber-400 text-slate-950 border border-amber-400";
+            btnText.textContent = "TURN OFF";
+            dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+            statusText.className = "font-semibold text-amber-300";
+            statusText.textContent = "Status: ON";
+        } else {
+            card.className = "p-5 rounded-xl bg-slate-900 border border-slate-800 transition duration-200";
+            iconBg.className = "w-12 h-12 rounded-xl flex items-center justify-center transition bg-slate-800 text-slate-500 border border-slate-700/60";
+            btn.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700";
+            btnText.textContent = "TURN ON";
+            dot.className = "w-2 h-2 rounded-full bg-slate-600";
+            statusText.className = "font-semibold text-slate-500";
+            statusText.textContent = "Status: OFF";
+        }
+    } else if (dev.device_type === "fan") {
+        const blade = document.getElementById(`fan-blade-${dev.id}`);
+        if (dev.is_active) {
+            card.className = "p-5 rounded-xl bg-slate-900 border border-cyan-500/50 shadow-lg shadow-cyan-500/5 transition duration-200";
+            iconBg.className = "w-12 h-12 rounded-xl flex items-center justify-center transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-inner";
+            btn.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-cyan-500 hover:bg-cyan-400 text-slate-950 border border-cyan-400";
+            btnText.textContent = "TURN OFF";
+            dot.className = "w-2 h-2 rounded-full bg-cyan-400 animate-pulse";
+            statusText.className = "font-semibold text-cyan-300";
+            statusText.textContent = "Status: ON";
+            blade.className = "w-6 h-6 spin-fan";
+        } else {
+            card.className = "p-5 rounded-xl bg-slate-900 border border-slate-800 transition duration-200";
+            iconBg.className = "w-12 h-12 rounded-xl flex items-center justify-center transition bg-slate-800 text-slate-500 border border-slate-700/60";
+            btn.className = "px-4 py-2 rounded-lg text-xs font-bold font-mono tracking-wider transition shadow-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700";
+            btnText.textContent = "TURN ON";
+            dot.className = "w-2 h-2 rounded-full bg-slate-600";
+            statusText.className = "font-semibold text-slate-500";
+            statusText.textContent = "Status: OFF";
+            blade.className = "w-6 h-6";
+        }
+    }
+}
+
+function updateMatrixUI(state) {
+    const elL1 = document.getElementById("matrix-light_1");
+    const elL2 = document.getElementById("matrix-light_2");
+    const elF1 = document.getElementById("matrix-fan_1");
+    const elF2 = document.getElementById("matrix-fan_2");
+    const elF3 = document.getElementById("matrix-fan_3");
+    const elMode = document.getElementById("matrix-mode");
+
+    if (elL1) {
+        elL1.textContent = state.light_1 ? "TRUE" : "FALSE";
+        elL1.className = state.light_1 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+    }
+    if (elL2) {
+        elL2.textContent = state.light_2 ? "TRUE" : "FALSE";
+        elL2.className = state.light_2 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+    }
+    if (elF1) {
+        elF1.textContent = state.fan_1 ? "TRUE" : "FALSE";
+        elF1.className = state.fan_1 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+    }
+    if (elF2) {
+        elF2.textContent = state.fan_2 ? "TRUE" : "FALSE";
+        elF2.className = state.fan_2 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+    }
+    if (elF3) {
+        elF3.textContent = state.fan_3 ? "TRUE" : "FALSE";
+        elF3.className = state.fan_3 ? "px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30" : "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500";
+    }
+    if (elMode) {
+        elMode.textContent = (state.control_mode || "MANUAL").toUpperCase();
+    }
+}
+</script>
+{% endblock %}
