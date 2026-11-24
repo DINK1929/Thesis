@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS classroom_device_states (
     fan_1 BOOLEAN NOT NULL DEFAULT FALSE,   -- E-Fan 1 ON / OFF
     fan_2 BOOLEAN NOT NULL DEFAULT FALSE,   -- E-Fan 2 ON / OFF
     fan_3 BOOLEAN NOT NULL DEFAULT FALSE,   -- E-Fan 3 ON / OFF
+    cctv_1 BOOLEAN NOT NULL DEFAULT TRUE,   -- CCTV Camera 1 Power ON / OFF
+    cctv_2 BOOLEAN NOT NULL DEFAULT TRUE,   -- CCTV Camera 2 Power ON / OFF
+    cctv_ai_mode VARCHAR(30) NOT NULL DEFAULT 'both', -- 'vaping', 'smartphone', 'both'
+    cctv_ai_active BOOLEAN NOT NULL DEFAULT TRUE,     -- AI Detection Running state
     control_mode VARCHAR(20) NOT NULL DEFAULT 'manual', -- 'manual', 'automatic', 'scheduled'
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -57,15 +61,43 @@ ON CONFLICT (id) DO UPDATE SET
     location = EXCLUDED.location;
 
 -- 5. Seed initial classroom state row with column defaults
-INSERT INTO classroom_device_states (id, room_id, light_1, light_2, fan_1, fan_2, fan_3, control_mode)
-VALUES (1, 'classroom-1', FALSE, FALSE, FALSE, FALSE, FALSE, 'manual')
+INSERT INTO classroom_device_states (id, room_id, light_1, light_2, fan_1, fan_2, fan_3, cctv_1, cctv_2, cctv_ai_mode, cctv_ai_active, control_mode)
+VALUES (1, 'classroom-1', FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, 'both', TRUE, 'manual')
 ON CONFLICT (room_id) DO UPDATE SET
     light_1 = EXCLUDED.light_1,
     light_2 = EXCLUDED.light_2,
     fan_1 = EXCLUDED.fan_1,
     fan_2 = EXCLUDED.fan_2,
-    fan_3 = EXCLUDED.fan_3;
+    fan_3 = EXCLUDED.fan_3,
+    cctv_1 = EXCLUDED.cctv_1,
+    cctv_2 = EXCLUDED.cctv_2,
+    cctv_ai_mode = EXCLUDED.cctv_ai_mode,
+    cctv_ai_active = EXCLUDED.cctv_ai_active;
 
 -- 6. Seed initial log entry
 INSERT INTO device_activity_logs (device_id, device_name, action, status_after, power_level_after, triggered_by, details)
 VALUES (NULL, 'System', 'INITIALIZE', 'READY', 0, 'system', 'Smart device control initialized for 2 Lights and 3 E-Fans (ON/OFF).');
+
+-- 7. Device Schedules Table (Time-based Automation)
+CREATE TABLE IF NOT EXISTS device_schedules (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    target_devices VARCHAR(50) DEFAULT 'ALL', -- 'ALL' or specific device ID
+    action VARCHAR(20) NOT NULL DEFAULT 'OFF', -- 'OFF' or 'ON'
+    trigger_time TIME NOT NULL DEFAULT '19:00:00', -- 7:00 PM
+    days_of_week VARCHAR(50) DEFAULT 'ALL',
+    enabled BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 8. Seed 7:00 PM Auto Shutoff Schedule
+INSERT INTO device_schedules (id, name, target_devices, action, trigger_time, days_of_week, enabled)
+VALUES (1, 'Evening Auto-Shutoff (7:00 PM)', 'ALL', 'OFF', '19:00:00', 'ALL', TRUE)
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    target_devices = EXCLUDED.target_devices,
+    action = EXCLUDED.action,
+    trigger_time = EXCLUDED.trigger_time,
+    enabled = EXCLUDED.enabled;
+

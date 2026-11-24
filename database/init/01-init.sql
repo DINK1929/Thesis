@@ -33,14 +33,14 @@ CREATE TABLE IF NOT EXISTS system_logs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Seed initial camera data matching the CCTV dashboard
+-- Seed initial 2 CCTV camera data matching the Smart Classroom CCTV system
 INSERT INTO cameras (id, name, location, status, fps, resolution, stream_url, codec, recording)
 VALUES 
-    ('cam-1', 'Main Entrance', 'Gate A - North', 'online', 30, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE),
-    ('cam-2', 'Parking Area', 'Lot B - West', 'online', 25, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE),
-    ('cam-3', 'Lobby & Reception', 'Building 1 - Ground Floor', 'online', 30, '2560x1440', '/static/img/placeholder_feed.svg', 'H.265', TRUE),
-    ('cam-4', 'Backyard / Perimeter', 'South Fence', 'standby', 15, '1280x720', '/static/img/placeholder_feed.svg', 'H.264', FALSE)
-ON CONFLICT (id) DO NOTHING;
+    ('cam-1', 'Classroom CCTV 1 (Front Board & Podium)', 'Room 301 - Front Area', 'online', 30, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE),
+    ('cam-2', 'Classroom CCTV 2 (Rear Desks Wide-Angle)', 'Room 301 - Rear Area', 'online', 30, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE)
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    location = EXCLUDED.location;
 
 -- Seed sample system log
 INSERT INTO system_logs (source, level, message)
@@ -74,6 +74,10 @@ CREATE TABLE IF NOT EXISTS classroom_device_states (
     fan_1 BOOLEAN NOT NULL DEFAULT FALSE,   -- E-Fan 1 ON / OFF
     fan_2 BOOLEAN NOT NULL DEFAULT FALSE,   -- E-Fan 2 ON / OFF
     fan_3 BOOLEAN NOT NULL DEFAULT FALSE,   -- E-Fan 3 ON / OFF
+    cctv_1 BOOLEAN NOT NULL DEFAULT TRUE,   -- CCTV Camera 1 Power ON / OFF
+    cctv_2 BOOLEAN NOT NULL DEFAULT TRUE,   -- CCTV Camera 2 Power ON / OFF
+    cctv_ai_mode VARCHAR(30) NOT NULL DEFAULT 'both', -- 'vaping', 'smartphone', 'both'
+    cctv_ai_active BOOLEAN NOT NULL DEFAULT TRUE,     -- AI Detection Running state
     control_mode VARCHAR(20) NOT NULL DEFAULT 'manual', -- 'manual', 'automatic', 'scheduled'
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -118,5 +122,29 @@ ON CONFLICT (room_id) DO UPDATE SET
 -- 6. Seed initial activity log
 INSERT INTO device_activity_logs (device_id, device_name, action, status_after, power_level_after, triggered_by, details)
 VALUES (NULL, 'System', 'INITIALIZE', 'READY', 0, 'system', 'Smart device control initialized for 2 Lights and 3 E-Fans (ON/OFF).');
+
+-- 7. Device Schedules Table (Time-based Automation)
+CREATE TABLE IF NOT EXISTS device_schedules (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    target_devices VARCHAR(50) DEFAULT 'ALL', -- 'ALL' or specific device ID
+    action VARCHAR(20) NOT NULL DEFAULT 'OFF', -- 'OFF' or 'ON'
+    trigger_time TIME NOT NULL DEFAULT '19:00:00', -- 7:00 PM
+    days_of_week VARCHAR(50) DEFAULT 'ALL',
+    enabled BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 8. Seed 7:00 PM Auto Shutoff Schedule
+INSERT INTO device_schedules (id, name, target_devices, action, trigger_time, days_of_week, enabled)
+VALUES (1, 'Evening Auto-Shutoff (7:00 PM)', 'ALL', 'OFF', '19:00:00', 'ALL', TRUE)
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    target_devices = EXCLUDED.target_devices,
+    action = EXCLUDED.action,
+    trigger_time = EXCLUDED.trigger_time,
+    enabled = EXCLUDED.enabled;
+
 
 

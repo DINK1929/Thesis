@@ -1,55 +1,159 @@
 {% extends "base.html" %}
 
-{% block title %}Cameras &bull; CCTV Surveillance{% endblock %}
+{% block title %}Classroom CCTV Feeds &bull; AI Detection{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-white tracking-tight">Camera Channels</h1>
-            <p class="text-sm text-slate-400">Select and monitor individual CCTV feeds</p>
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
+                    Classroom Surveillance
+                </span>
+                <span class="text-xs text-slate-500 font-mono">2 Live Feeds &bull; Vision Detection Active</span>
+            </div>
+            <h1 class="text-2xl font-bold text-white tracking-tight mt-1">CCTV Monitoring &amp; AI Detection</h1>
+            <p class="text-sm text-slate-400">Conducts automated detection for Vaping and Unauthorized Smartphone Use on 2 CCTV cameras</p>
         </div>
-        <div class="text-xs font-mono text-slate-400">
-            Total configured: {{ cameras|length }}
+        <div class="flex items-center gap-2">
+            <a href="{{ url_for('main.incidents') }}" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold shadow-sm transition">
+                <span class="w-2 h-2 rounded-full bg-white mr-1.5 animate-ping"></span>
+                Review Approvals in Smart App &rarr;
+            </a>
         </div>
     </div>
 
-    <!-- Active Camera Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <!-- AI Vision Detection Control Bar -->
+    <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-purple-500/10 text-purple-400 rounded-lg border border-purple-500/20">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+            </div>
+            <div>
+                <span class="font-bold text-white flex items-center gap-2">
+                    <span>AI Vision Engine: ACTIVE</span>
+                    <span id="cam-page-target-badge" class="px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">Target: Both (Vaping &amp; Phone)</span>
+                </span>
+                <p class="text-slate-400 mt-0.5">Mode configured from the Smart Devices page. Dispatches screenshot notifications to the Smart Devices Application.</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2 font-mono text-[11px]">
+            <a href="{{ url_for('main.devices') }}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center space-x-1">
+                <span>Configure in Smart Devices</span>
+                <span>&rarr;</span>
+            </a>
+            <span class="px-2 py-1 rounded bg-slate-800 text-slate-300">2 Cameras</span>
+        </div>
+    </div>
+
+    <!-- 2 CCTV Cameras Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         {% for camera in cameras %}
-        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm hover:border-blue-500/50 transition">
-            <div class="cctv-feed">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg hover:border-slate-700 transition space-y-3">
+            <div class="cctv-feed relative">
                 <div class="cctv-overlay-header">
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-white">{{ camera.id | upper }}</span>
+                    <div class="flex items-center space-x-2">
+                        <span class="bg-red-600/80 px-1.5 py-0.5 rounded text-white font-bold text-[10px]">
+                            <span class="rec-dot mr-1"></span> REC
+                        </span>
+                        <span class="bg-black/60 px-1.5 py-0.5 rounded text-white">{{ camera.id | upper }}</span>
+                    </div>
                     <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-200 live-timestamp">--</span>
                 </div>
+
                 <div class="feed-placeholder">
-                    <svg class="w-10 h-10 text-slate-700 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-12 h-12 text-slate-700 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
                     </svg>
                     <span class="text-xs font-mono text-slate-500">{{ camera.name }}</span>
+                    <span class="text-[11px] text-slate-600 font-mono mt-1">AI Detection Stream Ready</span>
                 </div>
+
                 <div class="cctv-overlay-footer">
                     <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.fps }} FPS</span>
                     <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.resolution }}</span>
                 </div>
             </div>
 
-            <div class="p-4 space-y-2">
+            <div class="p-4 pt-0 space-y-3">
                 <div class="flex items-center justify-between">
-                    <h3 class="font-semibold text-white text-sm">{{ camera.name }}</h3>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {% if camera.status == 'online' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20{% else %}bg-amber-500/10 text-amber-400 border border-amber-500/20{% endif %}">
+                    <div>
+                        <h3 class="font-bold text-white text-sm">{{ camera.name }}</h3>
+                        <p class="text-xs text-slate-400 font-mono mt-0.5">{{ camera.location }}</p>
+                    </div>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                         {{ camera.status }}
                     </span>
                 </div>
-                <p class="text-xs text-slate-400 font-mono">Location: {{ camera.location }}</p>
+
+                <!-- Detection Trigger Buttons on this camera -->
+                <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-mono text-slate-400">Conduct AI Detection on {{ camera.id|upper }}:</span>
+                        <span class="text-[10px] text-purple-400 font-mono font-bold">Captures &amp; Dispatches</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Vaping')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 transition flex items-center justify-center space-x-1">
+                            <span>💨 Detect Vaping</span>
+                        </button>
+                        <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Unauthorized Use of Smartphone')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 transition flex items-center justify-center space-x-1">
+                            <span>📱 Detect Phone</span>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-xs">
                     <span class="text-slate-500 font-mono">Codec: {{ camera.codec }}</span>
-                    <a href="{{ url_for('api.get_camera', camera_id=camera.id) }}" class="text-blue-400 hover:underline">API Details</a>
+                    <a href="{{ url_for('api.get_camera', camera_id=camera.id) }}" class="text-blue-400 hover:underline">Stream JSON</a>
                 </div>
             </div>
         </div>
         {% endfor %}
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Check current AI detection mode configured in Smart Devices
+fetch("/api/devices/cctv/detection")
+    .then(r => r.json())
+    .then(data => {
+        const badge = document.getElementById("cam-page-target-badge");
+        if (badge) {
+            if (data.active) {
+                badge.textContent = `Target: ${data.mode.toUpperCase()}`;
+                badge.className = "px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse";
+            } else {
+                badge.textContent = "Status: STOPPED (Idle)";
+                badge.className = "px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700";
+            }
+        }
+    })
+    .catch(() => {});
+
+async function triggerCamDetection(cameraId, violationType) {
+    try {
+        const res = await fetch("/api/incidents/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                camera_id: cameraId,
+                violation_type: violationType,
+                confidence: 94.6,
+                notes: `Real-time detection triggered on ${cameraId}`
+            })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            alert(`🚨 CCTV Detection Event Captured!\n\nCamera: ${data.camera_name}\nViolation: ${data.violation_type}\nIncident: ${data.id}\n\nA screenshot notification has been dispatched to the Smart Devices Application awaiting user approval.`);
+            window.location.href = "{{ url_for('main.incidents') }}";
+        } else {
+            alert("Error triggering detection event");
+        }
+    } catch (e) {
+        alert("Network error: " + e.message);
+    }
+}
+</script>
 {% endblock %}

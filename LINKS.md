@@ -8,7 +8,9 @@ A handy cheat-sheet for accessing and managing your thesis services.
 
 | Name | Port | Clickable Link | What It Does |
 |---|---|---|---|
-| **CCTV Website** | `5000` | [http://localhost:5000](http://localhost:5000) | CCTV surveillance dashboard |
+| **CCTV Website** | `5000` | [http://localhost:5000](http://localhost:5000) | CCTV surveillance dashboard & AI detection |
+| **Smart Devices Control** | `5000` | [http://localhost:5000/devices](http://localhost:5000/devices) | 2 Lights & 3 Fans control center |
+| **AI Incident Approvals** | `5000` | [http://localhost:5000/incidents](http://localhost:5000/incidents) | Violation notifications, 3-day archive & PDF export |
 | **FastAPI Backend** | `8000` | [http://localhost:8000](http://localhost:8000) | Main FastAPI service |
 | **Interactive Docs (Swagger)** | `8000` | [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive API explorer & tester |
 | **Interactive Docs (ReDoc)** | `8000` | [http://localhost:8000/redoc](http://localhost:8000/redoc) | Alternative API documentation |

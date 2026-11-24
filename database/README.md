@@ -57,4 +57,39 @@ Individual record for each device with metadata and pin mapping:
 ### 3. `device_activity_logs`
 Audit log storing every state change, toggle, speed adjustment, and triggers from motion or user input.
 
+### 4. `device_schedules` (Time-based Automation)
+Handles the 7:00 PM auto-shutoff routine.
+
+---
+
+## 🚨 CCTV AI Detection Incidents & Approval Schema
+
+### 5. `ai_detection_incidents` (Violation Approvals & 3-Day Archive)
+Stores detected violations from the **2 Classroom CCTV Cameras** (`cam-1` Front, `cam-2` Rear):
+- `id` (VARCHAR PRIMARY KEY) - e.g. `INC-20261124-001`
+- `camera_id` (VARCHAR) - References `cam-1` or `cam-2`
+- `camera_name` (VARCHAR)
+- `violation_type` (VARCHAR) - `'Vaping'` or `'Unauthorized Use of Smartphone'`
+- `confidence` (NUMERIC) - AI vision confidence score (e.g. 95.4%)
+- `screenshot_url` (TEXT) - Evidence screenshot with bounding box
+- `status` (VARCHAR) - `'PENDING'`, `'APPROVED'`, `'DECLINED'`
+- `detected_at` (TIMESTAMP)
+- `reviewed_at` (TIMESTAMP)
+- `expires_at` (TIMESTAMP) - Automatically set to `approved_at + 3 days`
+- `reviewer` (VARCHAR)
+- `notes` (TEXT)
+
+#### Retention & Privacy Rules:
+- **When Declined**: Deleted permanently and immediately.
+- **When Approved**: Saved for **3 days**, exportable as official **PDF Incident Report**, and purged automatically after 3 days.
+Automated schedules for smart devices:
+- `id`: Primary key
+- `name`: e.g. `'Evening Auto-Shutoff (7:00 PM)'`
+- `target_devices`: `'ALL'` or specific device ID
+- `action`: `'OFF'` or `'ON'`
+- `trigger_time`: `'19:00:00'` (7:00 PM)
+- `days_of_week`: `'ALL'`
+- `enabled`: `TRUE` / `FALSE`
+
+
 
