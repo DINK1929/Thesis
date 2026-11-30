@@ -1,138 +1,156 @@
-/* CCTV Website Custom Stylesheet */
+/* Smart Classroom & CCTV Command Center Stylesheet */
 
 :root {
-    --bg-main: #0b0f19;
-    --bg-card: #111827;
-    --border-color: #1f2937;
-    --accent-red: #ef4444;
-    --accent-green: #10b981;
-    --accent-blue: #3b82f6;
+    --bg-main: #070b14;
+    --bg-card: #0f1623;
+    --border-subtle: rgba(148, 163, 184, 0.12);
 }
 
 body {
     background-color: var(--bg-main);
-    color: #f3f4f6;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(37, 99, 235, 0.09), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 0%, rgba(16, 185, 129, 0.04), transparent);
+    color: #e2e8f0;
 }
 
-/* CCTV Video Feed Box */
+.glass-card {
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.92) 0%, rgba(13, 19, 32, 0.96) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* Tactile Master Toggle Switch */
+.toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 56px;
+    height: 30px;
+    border-radius: 9999px;
+    padding: 3px;
+    transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.toggle-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.toggle-switch[data-on="true"] .toggle-thumb {
+    transform: translateX(26px);
+}
+
+/* CCTV Video Feed Viewport */
 .cctv-feed {
     position: relative;
-    background-color: #030712;
+    background: radial-gradient(circle at center, #0d1526 0%, #030712 100%);
     aspect-ratio: 16 / 9;
-    border: 1px solid #1f2937;
     overflow: hidden;
-    border-radius: 0.5rem;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.cctv-feed::after {
-    content: " ";
+.cctv-feed::before {
+    content: "";
     position: absolute;
-    top: 0; left: 0; bottom: 0; right: 0;
-    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
-    background-size: 100% 3px, 6px 100%;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
     pointer-events: none;
-    opacity: 0.6;
 }
 
-.cctv-feed .feed-placeholder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    color: #4b5563;
-    font-size: 0.875rem;
+.cctv-feed::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+    background-size: 100% 4px;
+    pointer-events: none;
+    opacity: 0.45;
+}
+
+.cctv-feed.detection-scanning {
+    box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.65);
+}
+
+.detection-scan-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(99, 102, 241, 0.85), rgba(56, 189, 248, 0.9), rgba(99, 102, 241, 0.85), transparent);
+    box-shadow: 0 0 12px rgba(99, 102, 241, 0.8);
+    animation: scan-sweep 3.2s ease-in-out infinite;
+    z-index: 6;
+    pointer-events: none;
+}
+
+@keyframes scan-sweep {
+    0% { top: 8%; opacity: 0.2; }
+    50% { top: 88%; opacity: 0.95; }
+    100% { top: 8%; opacity: 0.2; }
 }
 
 .cctv-overlay-header {
     position: absolute;
-    top: 0.5rem;
-    left: 0.5rem;
-    right: 0.5rem;
+    top: 0.65rem;
+    left: 0.65rem;
+    right: 0.65rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
     z-index: 10;
     pointer-events: none;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.85);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.7rem;
 }
 
 .cctv-overlay-footer {
     position: absolute;
-    bottom: 0.5rem;
-    left: 0.5rem;
-    right: 0.5rem;
+    bottom: 0.65rem;
+    left: 0.65rem;
+    right: 0.65rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
     z-index: 10;
     pointer-events: none;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.85);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.68rem;
 }
 
-/* Pulsing REC Indicator */
+/* Pulsing REC / Live Indicator */
 .rec-dot {
     display: inline-block;
-    width: 8px;
-    height: 8px;
-    background-color: var(--accent-red);
+    width: 7px;
+    height: 7px;
+    background-color: #10b981;
     border-radius: 50%;
-    animation: blink-rec 1.2s infinite ease-in-out;
+    animation: blink-live 1.4s infinite ease-in-out;
 }
 
-@keyframes blink-rec {
+@keyframes blink-live {
     0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.2; transform: scale(0.85); }
+    50% { opacity: 0.35; transform: scale(0.8); }
 }
 
-/* Status Indicator Dot */
-.status-dot-online {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    background-color: var(--accent-green);
-    border-radius: 50%;
-    box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
-}
-
-.status-dot-standby {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    background-color: #f59e0b;
-    border-radius: 50%;
-}
-
-/* Smart E-Fan Spinner Animations */
+/* Fan Spinner Animation */
 @keyframes spin-fan {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
 }
 
-.spin-fan-1 {
-    animation: spin-fan 1.4s linear infinite;
+.spin-fan {
+    animation: spin-fan 0.9s linear infinite;
     transform-origin: center;
 }
-
-.spin-fan-2 {
-    animation: spin-fan 0.8s linear infinite;
-    transform-origin: center;
-}
-
-.spin-fan-3 {
-    animation: spin-fan 0.35s linear infinite;
-    transform-origin: center;
-}
-

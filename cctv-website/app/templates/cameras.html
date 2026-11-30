@@ -1,55 +1,136 @@
 {% extends "base.html" %}
 
-{% block title %}Cameras &bull; CCTV Surveillance{% endblock %}
+{% block title %}CCTV Feeds &bull; SmartClass OS{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <!-- Top Header & Detection Controls -->
+    <div class="glass-card rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-white tracking-tight">Camera Channels</h1>
-            <p class="text-sm text-slate-400">Select and monitor individual CCTV feeds</p>
+            <div class="flex items-center gap-2 mb-1">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    <span class="rec-dot"></span> ALL CAMERAS ALWAYS ON
+                </span>
+                <span class="text-xs font-mono text-slate-500">{{ cameras|length }} Active Channels</span>
+            </div>
+            <h1 class="text-2xl font-bold text-white tracking-tight">24/7 CCTV Camera Matrix</h1>
+            <p class="text-sm text-slate-400">Video feeds stay continuously online; start or end AI motion detection as needed</p>
         </div>
-        <div class="text-xs font-mono text-slate-400">
-            Total configured: {{ cameras|length }}
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            {% set cur_target = classroom_state.cctv_detection_target or 'both' %}
+            <div class="inline-flex items-center bg-slate-950/90 border border-slate-800 rounded-xl p-1">
+                <button type="button" onclick="setCamerasPageTarget('vaping')" data-target="vaping" class="cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition {% if cur_target == 'vaping' %}bg-indigo-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Vaping
+                </button>
+                <button type="button" onclick="setCamerasPageTarget('phone_use')" data-target="phone_use" class="cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition {% if cur_target == 'phone_use' %}bg-indigo-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Unauthorized Phone Use
+                </button>
+                <button type="button" onclick="setCamerasPageTarget('both')" data-target="both" class="cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition {% if cur_target == 'both' %}bg-indigo-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Both
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span id="cam-page-status" class="px-3 py-1.5 rounded-xl text-xs font-mono border {% if classroom_state.cctv_detection_active %}bg-indigo-500/15 text-indigo-300 border-indigo-500/30{% else %}bg-slate-900 text-slate-400 border-slate-800{% endif %}">
+                    {{ 'ACTIVE' if classroom_state.cctv_detection_active else 'ENDED' }}
+                </span>
+                <button type="button" onclick="toggleCamerasPageDetection(true)" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/20">
+                    Start Detection
+                </button>
+                <button type="button" onclick="toggleCamerasPageDetection(false)" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-bold transition">
+                    End Detection
+                </button>
+            </div>
         </div>
     </div>
 
     <!-- Active Camera Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         {% for camera in cameras %}
-        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm hover:border-blue-500/50 transition">
-            <div class="cctv-feed">
+        <div class="glass-card rounded-2xl overflow-hidden hover:border-slate-700 transition">
+            <div class="cctv-feed {% if classroom_state.cctv_detection_active %}detection-scanning{% endif %}">
+                <div class="detection-scan-line {% if not classroom_state.cctv_detection_active %}hidden{% endif %}"></div>
+
                 <div class="cctv-overlay-header">
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-white">{{ camera.id | upper }}</span>
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-200 live-timestamp">--</span>
+                    <span class="inline-flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 rounded text-emerald-300 font-bold">
+                        <span class="rec-dot"></span> {{ camera.id | upper }} &bull; LIVE
+                    </span>
+                    <span class="bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded text-slate-200 live-timestamp">--</span>
                 </div>
-                <div class="feed-placeholder">
-                    <svg class="w-10 h-10 text-slate-700 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+
+                <div class="flex flex-col items-center text-slate-500 z-5">
+                    <svg class="w-11 h-11 text-slate-600 mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
                     </svg>
-                    <span class="text-xs font-mono text-slate-500">{{ camera.name }}</span>
+                    <span class="text-xs font-mono text-slate-400">{{ camera.name }}</span>
+                    <span class="cam-detect-badge mt-1.5 px-2 py-0.5 rounded text-[10px] font-mono {% if classroom_state.cctv_detection_active %}bg-indigo-500/20 text-indigo-300 border border-indigo-500/40{% else %}bg-slate-900/90 text-slate-500 border border-slate-800{% endif %}">
+                        {% set t_key = classroom_state.cctv_detection_target or 'both' %}
+                        {% set t_short = 'Vaping' if t_key == 'vaping' else ('Phone Use' if t_key == 'phone_use' else 'Both') %}
+                        {{ ('ACTIVE • ' + t_short) if classroom_state.cctv_detection_active else ('STOPPED • ' + t_short) }}
+                    </span>
                 </div>
+
                 <div class="cctv-overlay-footer">
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.fps }} FPS</span>
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.resolution }}</span>
+                    <span class="bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded text-slate-300">{{ camera.fps }} FPS</span>
+                    <span class="bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded text-slate-300">{{ camera.resolution }}</span>
                 </div>
             </div>
 
-            <div class="p-4 space-y-2">
-                <div class="flex items-center justify-between">
+            <div class="p-4 flex items-center justify-between border-t border-slate-800/80">
+                <div>
                     <h3 class="font-semibold text-white text-sm">{{ camera.name }}</h3>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {% if camera.status == 'online' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20{% else %}bg-amber-500/10 text-amber-400 border border-amber-500/20{% endif %}">
-                        {{ camera.status }}
-                    </span>
+                    <p class="text-xs text-slate-400 font-mono mt-0.5">{{ camera.location }} &bull; {{ camera.codec }}</p>
                 </div>
-                <p class="text-xs text-slate-400 font-mono">Location: {{ camera.location }}</p>
-                <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-xs">
-                    <span class="text-slate-500 font-mono">Codec: {{ camera.codec }}</span>
-                    <a href="{{ url_for('api.get_camera', camera_id=camera.id) }}" class="text-blue-400 hover:underline">API Details</a>
-                </div>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    Always On
+                </span>
             </div>
         </div>
         {% endfor %}
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function applyCamerasPageState(state) {
+    const dOn = !!state.cctv_detection_active;
+    const targetKey = state.cctv_detection_target || "both";
+    const targetShort = DETECTION_TARGET_SHORT[targetKey] || "Both";
+
+    const pill = document.getElementById("cam-page-status");
+    pill.textContent = dOn ? `ACTIVE • ${targetShort}` : `ENDED • ${targetShort}`;
+    pill.className = `px-3 py-1.5 rounded-xl text-xs font-mono border ${dOn ? "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" : "bg-slate-900 text-slate-400 border-slate-800"}`;
+
+    document.querySelectorAll(".cam-target-btn").forEach((btn) => {
+        const selected = btn.dataset.target === targetKey;
+        btn.className = `cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${selected ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"}`;
+    });
+
+    document.querySelectorAll(".cctv-feed").forEach((el) => el.classList.toggle("detection-scanning", dOn));
+    document.querySelectorAll(".detection-scan-line").forEach((el) => el.classList.toggle("hidden", !dOn));
+    document.querySelectorAll(".cam-detect-badge").forEach((el) => {
+        el.textContent = dOn ? `ACTIVE • ${targetShort}` : `STOPPED • ${targetShort}`;
+        el.className = `cam-detect-badge mt-1.5 px-2 py-0.5 rounded text-[10px] font-mono ${dOn ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40" : "bg-slate-900/90 text-slate-500 border border-slate-800"}`;
+    });
+}
+
+async function toggleCamerasPageDetection(active) {
+    const data = await apiToggleDetection(active);
+    if (data.classroom_state) {
+        applyCamerasPageState(data.classroom_state);
+        const label = DETECTION_TARGET_LABELS[data.classroom_state.cctv_detection_target || "both"];
+        showToast(`CCTV Detection ${data.classroom_state.cctv_detection_active ? "Started" : "Ended"} [${label}]`, "info");
+    }
+}
+
+async function setCamerasPageTarget(target) {
+    const data = await apiToggleDetection(null, target);
+    if (data.classroom_state) {
+        applyCamerasPageState(data.classroom_state);
+        showToast(`Detection target set to ${DETECTION_TARGET_LABELS[target] || target}`, "info");
+    }
+}
+</script>
 {% endblock %}

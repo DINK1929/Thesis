@@ -14,6 +14,7 @@ class Config:
     HOST = os.getenv("HOST", "0.0.0.0")
     PORT = int(os.getenv("PORT", 5000))
     BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://localhost:8000")
+    PUBLIC_BACKEND_URL = os.getenv("PUBLIC_BACKEND_URL", "http://localhost:8000")
     JSON_SORT_KEYS = False
 
 
