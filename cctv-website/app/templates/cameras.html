@@ -12,9 +12,13 @@
                     <span class="rec-dot"></span> ALL CAMERAS ALWAYS ON
                 </span>
                 <span class="text-xs font-mono text-slate-500">{{ cameras|length }} Active Channels</span>
+                <a href="{{ url_for('main.incidents') }}" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-400 animate-ping"></span>
+                    AI Approvals ({{ pending_incidents|default(0) }}) &rarr;
+                </a>
             </div>
             <h1 class="text-2xl font-bold text-white tracking-tight">24/7 CCTV Camera Matrix</h1>
-            <p class="text-sm text-slate-400">Video feeds stay continuously online; start or end AI motion detection as needed</p>
+            <p class="text-sm text-slate-400">Video feeds stay continuously online; start or end AI detection or dispatch violation alerts</p>
         </div>
 
         <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
@@ -77,14 +81,31 @@
                 </div>
             </div>
 
-            <div class="p-4 flex items-center justify-between border-t border-slate-800/80">
-                <div>
-                    <h3 class="font-semibold text-white text-sm">{{ camera.name }}</h3>
-                    <p class="text-xs text-slate-400 font-mono mt-0.5">{{ camera.location }} &bull; {{ camera.codec }}</p>
+            <div class="p-4 space-y-3 border-t border-slate-800/80">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="font-semibold text-white text-sm">{{ camera.name }}</h3>
+                        <p class="text-xs text-slate-400 font-mono mt-0.5">{{ camera.location }} &bull; {{ camera.codec }}</p>
+                    </div>
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        Always On
+                    </span>
                 </div>
-                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Always On
-                </span>
+
+                <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-mono text-slate-400">Conduct AI Detection on {{ camera.id|upper }}:</span>
+                        <span class="text-[10px] text-purple-400 font-mono font-bold">Captures &amp; Dispatches</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Vaping')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 transition flex items-center justify-center space-x-1">
+                            <span>💨 Detect Vaping</span>
+                        </button>
+                        <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Unauthorized Use of Smartphone')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 transition flex items-center justify-center space-x-1">
+                            <span>📱 Detect Phone</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
         {% endfor %}
@@ -130,6 +151,30 @@ async function setCamerasPageTarget(target) {
     if (data.classroom_state) {
         applyCamerasPageState(data.classroom_state);
         showToast(`Detection target set to ${DETECTION_TARGET_LABELS[target] || target}`, "info");
+    }
+}
+
+async function triggerCamDetection(cameraId, violationType) {
+    try {
+        const res = await fetch("/api/incidents/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                camera_id: cameraId,
+                violation_type: violationType,
+                confidence: 94.6,
+                notes: `Real-time detection triggered on ${cameraId}`
+            })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            alert(`🚨 CCTV Detection Event Captured!\n\nCamera: ${data.camera_name}\nViolation: ${data.violation_type}\nIncident: ${data.id}\n\nA screenshot notification has been dispatched to AI Approvals.`);
+            window.location.href = "{{ url_for('main.incidents') }}";
+        } else {
+            alert("Error triggering detection event");
+        }
+    } catch (e) {
+        alert("Network error: " + e.message);
     }
 }
 </script>

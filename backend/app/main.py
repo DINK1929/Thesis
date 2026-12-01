@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
-from app.api.routes import health, devices
+from app.api.routes import health, devices, incidents
 from app.core.config import settings
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -19,16 +19,22 @@ LAN_ORIGIN_REGEX = (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize schema & load persisted state from PostgreSQL
+    # Initialize schema & load persisted state from PostgreSQL, then start background tasks
     print(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}...")
     devices.init_db_and_load_state()
     scheduler_task = asyncio.create_task(devices.schedule_monitor_loop())
+    incident_task = asyncio.create_task(incidents.incident_retention_cleaner_loop())
     try:
         yield
     finally:
         scheduler_task.cancel()
+        incident_task.cancel()
         try:
             await scheduler_task
+        except asyncio.CancelledError:
+            pass
+        try:
+            await incident_task
         except asyncio.CancelledError:
             pass
         print(f"Shutting down {settings.PROJECT_NAME}...")
@@ -74,6 +80,10 @@ def create_application() -> FastAPI:
     # Smart Devices endpoints (/devices and /api/v1/devices)
     application.include_router(devices.router)
     application.include_router(devices.router, prefix=settings.API_V1_STR)
+
+    # AI Detection Incidents & Approvals endpoints (/incidents and /api/v1/incidents)
+    application.include_router(incidents.router)
+    application.include_router(incidents.router, prefix=settings.API_V1_STR)
 
     @application.get("/", tags=["Root"])
     async def root():

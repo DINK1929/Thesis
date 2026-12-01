@@ -1,6 +1,6 @@
-import asyncio
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Dict, Any
+import asyncio
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 import psycopg
@@ -57,6 +57,7 @@ def normalize_detection_target(value: str) -> str:
         "vape": "vaping",
         "phone_use": "phone_use",
         "phone": "phone_use",
+        "smartphone": "phone_use",
         "unauthorized_phone_use": "phone_use",
         "unautorize_phone_use": "phone_use",
         "both": "both",
@@ -73,6 +74,7 @@ def normalize_detection_target(value: str) -> str:
 class CCTVDetectionRequest(BaseModel):
     active: Optional[bool] = Field(None, description="True to Start Detection, False to End Detection")
     target: Optional[str] = Field(None, description="What to detect: 'vaping', 'phone_use', or 'both'")
+    mode: Optional[str] = Field(None, description="Alias for target ('vaping', 'smartphone', or 'both')")
 
 
 class ClassroomDeviceStates(BaseModel):
@@ -88,6 +90,8 @@ class ClassroomDeviceStates(BaseModel):
     cctv_always_on: bool = Field(default=True, description="CCTV camera stream is always ON")
     cctv_detection_active: bool = Field(default=False, description="CCTV motion/AI detection active state")
     cctv_detection_target: str = Field(default="both", description="Detection target: 'vaping', 'phone_use', or 'both'")
+    cctv_1: bool = Field(default=True, description="Classroom CCTV 1 Power State (ON/OFF)")
+    cctv_2: bool = Field(default=True, description="Classroom CCTV 2 Power State (ON/OFF)")
     control_mode: str = Field(default="manual", description="'manual', 'automatic', or 'scheduled'")
     updated_at: str = Field(default_factory=lambda: datetime.now(LOCAL_TZ).isoformat())
 
@@ -103,7 +107,16 @@ class ClassroomStateUpdateRequest(BaseModel):
     fan_4: Optional[bool] = None
     cctv_detection_active: Optional[bool] = None
     cctv_detection_target: Optional[str] = None
+    cctv_1: Optional[bool] = None
+    cctv_2: Optional[bool] = None
+    cctv_ai_mode: Optional[str] = None
+    cctv_ai_active: Optional[bool] = None
     control_mode: Optional[str] = None
+
+
+class CCTVMiniPowerRequest(BaseModel):
+    camera_id: str = Field(default="ALL", description="'cam-1', 'cam-2', or 'ALL'")
+    power: bool = Field(..., description="True=Power ON, False=Power OFF")
 
 
 class DeviceActivityLog(BaseModel):
@@ -216,8 +229,6 @@ class TuyaCloudDevicesRequest(BaseModel):
     api_key: str = Field(..., description="Tuya IoT Project Access ID / Client ID")
     api_secret: str = Field(..., description="Tuya IoT Project Access Secret")
     any_device_id: Optional[str] = Field(None, description="Optional Virtual Device ID from Smart Life app")
-
-
 # -------------------------------------------------------------
 # In-Memory State (Synced with PostgreSQL when available)
 # -------------------------------------------------------------
@@ -1190,8 +1201,17 @@ async def update_classroom_state(payload: ClassroomStateUpdateRequest):
 
     if payload.cctv_detection_active is not None:
         classroom_state.cctv_detection_active = payload.cctv_detection_active
-    if payload.cctv_detection_target is not None:
-        classroom_state.cctv_detection_target = normalize_detection_target(payload.cctv_detection_target)
+    elif payload.cctv_ai_active is not None:
+        classroom_state.cctv_detection_active = payload.cctv_ai_active
+
+    effective_target = payload.cctv_detection_target or payload.cctv_ai_mode
+    if effective_target is not None:
+        classroom_state.cctv_detection_target = normalize_detection_target(effective_target)
+
+    if payload.cctv_1 is not None:
+        classroom_state.cctv_1 = payload.cctv_1
+    if payload.cctv_2 is not None:
+        classroom_state.cctv_2 = payload.cctv_2
 
     if payload.control_mode is not None:
         classroom_state.control_mode = payload.control_mode
@@ -1248,12 +1268,68 @@ async def control_fans_group(payload: Optional[GroupSwitchRequest] = None):
     return state
 
 
-@router.post("/cctv/detection", response_model=ClassroomDeviceStates, summary="Configure & Start / End CCTV Detection")
+def _detection_response(state: ClassroomDeviceStates) -> Dict[str, Any]:
+    mode = "smartphone" if state.cctv_detection_target == "phone_use" else state.cctv_detection_target
+    return {
+        **state.model_dump(),
+        "success": True,
+        "active": state.cctv_detection_active,
+        "mode": mode,
+        "cctv_1_power": state.cctv_1,
+        "cctv_2_power": state.cctv_2,
+    }
+
+
+@router.get("/cctv/detection", summary="Get CCTV Detection Mode & Power State")
+async def get_cctv_detection_state():
+    """Returns current CCTV detection target/mode, active state, and camera power states."""
+    return _detection_response(classroom_state)
+
+
+@router.post("/cctv/detection", summary="Configure & Start / End CCTV Detection")
 async def control_cctv_detection(payload: Optional[CCTVDetectionRequest] = None):
-    """Starts/Ends CCTV detection and/or selects target ('vaping', 'phone_use', 'both')."""
-    if payload is None or (payload.active is None and payload.target is None):
-        return set_cctv_detection(active=not classroom_state.cctv_detection_active, triggered_by="user_ui")
-    return set_cctv_detection(active=payload.active, target=payload.target, triggered_by="user_ui")
+    """Starts/Ends CCTV detection and/or selects target ('vaping', 'phone_use'/'smartphone', 'both')."""
+    if payload is None or (payload.active is None and payload.target is None and payload.mode is None):
+        state = set_cctv_detection(active=not classroom_state.cctv_detection_active, triggered_by="user_ui")
+    else:
+        effective_target = payload.target if payload.target is not None else payload.mode
+        state = set_cctv_detection(active=payload.active, target=effective_target, triggered_by="user_ui")
+        if payload.active:
+            classroom_state.cctv_1 = True
+            classroom_state.cctv_2 = True
+    return _detection_response(state)
+
+
+@router.post("/cctv/power", summary="Toggle or Set Power for CCTV Cameras")
+async def set_cctv_power(payload: CCTVMiniPowerRequest):
+    """Turns power ON or OFF for Classroom CCTV 1, CCTV 2, or both."""
+    now_iso = datetime.now(LOCAL_TZ).isoformat()
+    cam_id = payload.camera_id.upper()
+    if cam_id in ["CAM-1", "ALL"]:
+        classroom_state.cctv_1 = payload.power
+    if cam_id in ["CAM-2", "ALL"]:
+        classroom_state.cctv_2 = payload.power
+
+    if not classroom_state.cctv_1 and not classroom_state.cctv_2:
+        classroom_state.cctv_detection_active = False
+
+    classroom_state.updated_at = now_iso
+    _record_log(
+        device_name=f"CCTV Power ({payload.camera_id})",
+        action="CCTV_POWER_CHANGE",
+        status_after="ON" if payload.power else "OFF",
+        power_level_after=1 if payload.power else 0,
+        triggered_by="user_control",
+        details=f"CCTV power switched {'ON' if payload.power else 'OFF'} for {payload.camera_id}.",
+    )
+    return {
+        "success": True,
+        "cctv_1": classroom_state.cctv_1,
+        "cctv_2": classroom_state.cctv_2,
+        "cctv_detection_active": classroom_state.cctv_detection_active,
+        "cctv_ai_active": classroom_state.cctv_detection_active,
+        "updated_at": now_iso,
+    }
 
 
 @router.get("/classroom/logs", response_model=List[DeviceActivityLog], summary="Device & Detection Activity Logs")
@@ -1391,6 +1467,7 @@ async def get_esp32_heartbeat_status():
         try:
             last_dt = datetime.fromisoformat(esp32_info["last_seen"])
             now_dt = datetime.now(LOCAL_TZ)
+            # Online if pinged within the last 45 seconds
             if (now_dt - last_dt).total_seconds() < 45:
                 is_online = True
         except Exception:

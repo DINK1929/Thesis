@@ -151,6 +151,25 @@ def test_esp32_endpoints():
     assert status_res.json()["online"] is True
 
 
+def test_cctv_power_and_detection_mode_aliases():
+    d_res = client.post("/api/v1/devices/cctv/detection", json={"mode": "vaping", "active": True})
+    assert d_res.status_code == 200
+    assert d_res.json()["mode"] == "vaping"
+    assert d_res.json()["active"] is True
+
+    d_res2 = client.post("/api/v1/devices/cctv/detection", json={"mode": "smartphone"})
+    assert d_res2.status_code == 200
+    assert d_res2.json()["mode"] == "smartphone"
+    assert d_res2.json()["cctv_detection_target"] == "phone_use"
+
+    p_res = client.post("/api/v1/devices/cctv/power", json={"camera_id": "ALL", "power": True})
+    assert p_res.status_code == 200
+    assert p_res.json()["cctv_1"] is True
+    assert p_res.json()["cctv_2"] is True
+
+    client.post("/api/v1/devices/cctv/detection", json={"target": "both", "active": False})
+
+
 def test_tapo_plug_config_sync_and_shutoff(monkeypatch):
     calls = []
 

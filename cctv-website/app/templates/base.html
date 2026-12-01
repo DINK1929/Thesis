@@ -40,7 +40,6 @@
                             <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 block">CCTV &amp; Automation</span>
                         </div>
                     </a>
-
                     <nav class="hidden md:flex items-center gap-1">
                         <a href="{{ url_for('main.index') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all {% if request.endpoint == 'main.index' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
                             Overview
@@ -48,6 +47,14 @@
                         <a href="{{ url_for('main.devices') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 {% if request.endpoint == 'main.devices' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
                             <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                             Controls &amp; Schedule
+                        </a>
+                        <a href="{{ url_for('main.incidents') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 {% if request.endpoint == 'main.incidents' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
+                            AI Approvals
+                            {% set _pending_cnt = pending_count if pending_count is defined else (pending_incidents if pending_incidents is number else 0) %}
+                            {% if _pending_cnt > 0 %}
+                            <span id="nav-pending-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30">{{ _pending_cnt }}</span>
+                            {% endif %}
                         </a>
                         <a href="{{ url_for('main.cameras') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all {% if request.endpoint == 'main.cameras' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
                             CCTV Feeds
@@ -90,6 +97,7 @@
             <div id="mobile-nav" class="hidden md:hidden pb-4 pt-2 border-t border-slate-800/80 space-y-1">
                 <a href="{{ url_for('main.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.index' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">Overview</a>
                 <a href="{{ url_for('main.devices') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.devices' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">Controls &amp; Schedule</a>
+                <a href="{{ url_for('main.incidents') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.incidents' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">AI Approvals</a>
                 <a href="{{ url_for('main.cameras') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.cameras' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">CCTV Feeds</a>
                 <a href="{{ url_for('main.logs') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.logs' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">Activity Logs</a>
                 <a href="{{ url_for('main.settings') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.settings' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">System</a>

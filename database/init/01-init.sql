@@ -33,14 +33,14 @@ CREATE TABLE IF NOT EXISTS system_logs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Seed initial camera data (CCTV cameras operate Always-On 24/7)
+-- Seed initial 2 Classroom CCTV camera data (CCTV cameras operate Always-On 24/7)
 INSERT INTO cameras (id, name, location, status, fps, resolution, stream_url, codec, recording)
 VALUES
-    ('cam-1', 'Classroom Main View', 'Classroom 1 - Front Ceiling', 'online', 30, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE),
-    ('cam-2', 'Classroom Rear Angle', 'Classroom 1 - Rear Corner', 'online', 25, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE),
-    ('cam-3', 'Entrance & Corridor', 'Hallway - Door A', 'online', 30, '2560x1440', '/static/img/placeholder_feed.svg', 'H.265', TRUE),
-    ('cam-4', 'Perimeter Monitor', 'Building Exterior - East', 'online', 25, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE)
+    ('cam-1', 'Classroom CCTV 1 (Front Board & Podium)', 'Room 301 - Front Area', 'online', 30, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE),
+    ('cam-2', 'Classroom CCTV 2 (Rear Desks Wide-Angle)', 'Room 301 - Rear Area', 'online', 30, '1920x1080', '/static/img/placeholder_feed.svg', 'H.264', TRUE)
 ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    location = EXCLUDED.location,
     status = 'online',
     recording = TRUE;
 

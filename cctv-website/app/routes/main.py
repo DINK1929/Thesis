@@ -3,12 +3,14 @@ from flask import Blueprint, render_template, current_app, request
 from app.routes.api import (
     SAMPLE_CAMERAS,
     LOCAL_DEVICES,
+    LOCAL_INCIDENTS,
     fetch_classroom_state,
     fetch_schedule,
     fetch_activity_logs,
     fetch_esp32_telemetry,
     fetch_tapo_status,
     fetch_tuya_status,
+    purge_local_expired_incidents,
 )
 
 main_bp = Blueprint("main", __name__)
@@ -34,6 +36,7 @@ def _resolve_public_url(configured_url: str, default_port: int) -> str:
 @main_bp.route("/")
 def index():
     """Main Smart Classroom & Always-On CCTV command dashboard."""
+    purge_local_expired_incidents()
     public_backend_url = _resolve_public_url(
         current_app.config.get("PUBLIC_BACKEND_URL", "http://localhost:8000"),
         8000,
@@ -44,6 +47,7 @@ def index():
     esp32 = fetch_esp32_telemetry()
     tapo = fetch_tapo_status()
     tuya = fetch_tuya_status()
+    pending_incidents = sum(1 for i in LOCAL_INCIDENTS.values() if i.get("status") == "PENDING")
 
     return render_template(
         "index.html",
@@ -56,6 +60,7 @@ def index():
         esp32=esp32,
         tapo=tapo,
         tuya=tuya,
+        pending_incidents=pending_incidents,
         backend_url=public_backend_url,
     )
 
@@ -63,6 +68,7 @@ def index():
 @main_bp.route("/devices")
 def devices():
     """Smart Classroom Control Center (Unified Lights, Unified E-Fans, CCTV Detection & Time Switch)."""
+    purge_local_expired_incidents()
     public_backend_url = _resolve_public_url(
         current_app.config.get("PUBLIC_BACKEND_URL", "http://localhost:8000"),
         8000,
@@ -73,28 +79,67 @@ def devices():
     esp32 = fetch_esp32_telemetry()
     tapo = fetch_tapo_status()
     tuya = fetch_tuya_status()
+    pending_incidents = sum(1 for i in LOCAL_INCIDENTS.values() if i.get("status") == "PENDING")
 
     return render_template(
         "devices.html",
         devices=LOCAL_DEVICES,
+        cameras=SAMPLE_CAMERAS,
         classroom_state=classroom_state,
         schedule=schedule,
         logs=logs,
         esp32=esp32,
         tapo=tapo,
         tuya=tuya,
+        pending_incidents=pending_incidents,
+        backend_url=public_backend_url,
+    )
+
+
+@main_bp.route("/incidents")
+@main_bp.route("/devices/incidents")
+def incidents():
+    """Smart Classroom AI Detection Incidents & Approvals tab/route."""
+    purge_local_expired_incidents()
+    public_backend_url = _resolve_public_url(
+        current_app.config.get("PUBLIC_BACKEND_URL", "http://localhost:8000"),
+        8000,
+    )
+    incidents_list = list(LOCAL_INCIDENTS.values())
+    incidents_list.sort(key=lambda x: x.get("detected_at", ""), reverse=True)
+    pending_list = [i for i in incidents_list if i.get("status") == "PENDING"]
+    approved_list = [i for i in incidents_list if i.get("status") == "APPROVED"]
+
+    return render_template(
+        "incidents.html",
+        incidents=incidents_list,
+        pending_incidents=pending_list,
+        approved_incidents=approved_list,
+        pending_count=len(pending_list),
+        approved_count=len(approved_list),
+        cameras=SAMPLE_CAMERAS,
+        devices=LOCAL_DEVICES,
+        classroom_state=fetch_classroom_state(),
         backend_url=public_backend_url,
     )
 
 
 @main_bp.route("/cameras")
 def cameras():
-    """Dedicated Always-On CCTV camera feeds & detection view."""
+    """Dedicated Always-On CCTV camera feeds & AI detection view."""
+    purge_local_expired_incidents()
+    public_backend_url = _resolve_public_url(
+        current_app.config.get("PUBLIC_BACKEND_URL", "http://localhost:8000"),
+        8000,
+    )
     classroom_state = fetch_classroom_state()
+    pending_incidents = sum(1 for i in LOCAL_INCIDENTS.values() if i.get("status") == "PENDING")
     return render_template(
         "cameras.html",
         cameras=SAMPLE_CAMERAS,
         classroom_state=classroom_state,
+        pending_incidents=pending_incidents,
+        backend_url=public_backend_url,
     )
 
 

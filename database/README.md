@@ -62,10 +62,33 @@ Stores the automated shutoff rules:
 Individual hardware node record for ESP32 relay wiring:
 - `light-1`: Light 1 (Front) (GPIO 18)
 - `light-2`: Light 2 (Rear) (GPIO 19)
-- `fan-1`: E-Fan 1 (Front Left) (GPIO 21)
-- `fan-2`: E-Fan 2 (Front Right) (GPIO 22)
-- `fan-3`: E-Fan 3 (Rear Left) (GPIO 23)
-- `fan-4`: E-Fan 4 (Rear Right) (GPIO 25)
+- `fan-1`: E-Fan 1 (Front Left) (Tapo Smart Wi-Fi Plug)
+- `fan-2`: E-Fan 2 (Front Right) (Tapo Smart Wi-Fi Plug)
+- `fan-3`: E-Fan 3 (Rear Left) (Tapo Smart Wi-Fi Plug)
+- `fan-4`: E-Fan 4 (Rear Right) (Tapo Smart Wi-Fi Plug)
 
 ### 4. `device_activity_logs`
 Audit log storing every switch toggle, CCTV detection start/end, schedule update, and 7:00 PM auto-shutoff execution.
+
+---
+
+## 🚨 CCTV AI Detection Incidents & Approval Schema
+
+### 5. `ai_detection_incidents` (Violation Approvals & 3-Day Archive)
+Stores detected violations from the **2 Classroom CCTV Cameras** (`cam-1` Front, `cam-2` Rear):
+- `id` (VARCHAR PRIMARY KEY) - e.g. `INC-20261124-001`
+- `camera_id` (VARCHAR) - References `cam-1` or `cam-2`
+- `camera_name` (VARCHAR)
+- `violation_type` (VARCHAR) - `'Vaping'` or `'Unauthorized Use of Smartphone'`
+- `confidence` (NUMERIC) - AI vision confidence score (e.g. 95.4%)
+- `screenshot_url` (TEXT) - Evidence screenshot with bounding box
+- `status` (VARCHAR) - `'PENDING'`, `'APPROVED'`, `'DECLINED'`
+- `detected_at` (TIMESTAMP)
+- `reviewed_at` (TIMESTAMP)
+- `expires_at` (TIMESTAMP) - Automatically set to `approved_at + 3 days`
+- `reviewer` (VARCHAR)
+- `notes` (TEXT)
+
+#### Retention & Privacy Rules:
+- **When Declined**: Deleted permanently and immediately.
+- **When Approved**: Saved for **3 days**, exportable as official **PDF Incident Report**, and purged automatically after 3 days.

@@ -137,4 +137,24 @@ document.addEventListener("DOMContentLoaded", () => {
         checkHealth();
         setInterval(checkHealth, 15000);
     }
+
+    // 3. AI Incidents Pending Badge Updater
+    const navPendingBadge = document.getElementById("nav-pending-badge");
+    function updatePendingIncidentsBadge() {
+        if (!navPendingBadge) return;
+        fetch("/api/incidents/stats")
+            .then(res => res.json())
+            .then(data => {
+                const pending = data.pending || 0;
+                navPendingBadge.textContent = pending;
+                if (pending > 0) {
+                    navPendingBadge.className = "ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 animate-pulse";
+                } else {
+                    navPendingBadge.className = "ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700";
+                }
+            })
+            .catch(() => {});
+    }
+    updatePendingIncidentsBadge();
+    setInterval(updatePendingIncidentsBadge, 10000);
 });

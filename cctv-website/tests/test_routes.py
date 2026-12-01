@@ -24,6 +24,8 @@ class FlaskAppTestCase(unittest.TestCase):
             ("/cameras", 200),
             ("/logs", 200),
             ("/settings", 200),
+            ("/incidents", 200),
+            ("/devices/incidents", 200),
             ("/api/health", 200),
             ("/api/cameras", 200),
             ("/api/cameras/cam-1", 200),
@@ -41,6 +43,9 @@ class FlaskAppTestCase(unittest.TestCase):
             ("/api/devices/tapo/config", 200),
             ("/api/devices/tuya/status", 200),
             ("/api/devices/tuya/config", 200),
+            ("/api/devices/cctv/detection", 200),
+            ("/api/incidents", 200),
+            ("/api/incidents/stats", 200),
             ("/non-existent-page", 404),
         ]
 
@@ -96,8 +101,9 @@ class FlaskAppTestCase(unittest.TestCase):
         d_res = self.client.post("/api/devices/cctv/detection", json={"active": True, "target": "both"})
         self.assertEqual(d_res.status_code, 200)
         d_state = d_res.get_json()["classroom_state"]
-        self.assertTrue(d_state["cctv_always_on"])
-        self.assertTrue(d_state["cctv_detection_active"])
+        assert_true = self.assertTrue
+        assert_true(d_state["cctv_always_on"])
+        assert_true(d_state["cctv_detection_active"])
         self.assertEqual(d_state["cctv_detection_target"], "both")
 
         # 4. Disable & Enable Time-Based Switch
@@ -201,6 +207,78 @@ class FlaskAppTestCase(unittest.TestCase):
         html = res.get_data(as_text=True)
         self.assertIn("http://192.168.1.50:8000/docs", html)
         self.assertIn("http://192.168.1.50:5050", html)
+
+    def test_incident_approval_and_decline_workflow(self):
+        # 1. Create a simulated detection incident (Vaping on Cam 1)
+        create_res = self.client.post("/api/incidents/create", json={
+            "camera_id": "cam-1",
+            "violation_type": "Vaping",
+            "confidence": 95.8,
+            "notes": "Test vaping incident"
+        })
+        self.assertEqual(create_res.status_code, 201)
+        data = create_res.get_json()
+        inc_id = data["id"]
+        self.assertEqual(data["status"], "PENDING")
+        self.assertEqual(data["violation_type"], "Vaping")
+
+        # 2. Approve incident -> Saved with 3-day retention
+        approve_res = self.client.post(f"/api/incidents/{inc_id}/approve", json={
+            "reviewer": "Test Proctor",
+            "notes": "Verified"
+        })
+        self.assertEqual(approve_res.status_code, 200)
+        approved_data = approve_res.get_json()
+        self.assertEqual(approved_data["status"], "APPROVED")
+        self.assertIsNotNone(approved_data.get("expires_at"))
+
+        # 3. Create another incident (Unauthorized Smartphone Use on Cam 2)
+        create_res2 = self.client.post("/api/incidents/create", json={
+            "camera_id": "cam-2",
+            "violation_type": "Unauthorized Use of Smartphone",
+            "confidence": 91.2,
+        })
+        self.assertEqual(create_res2.status_code, 201)
+        inc_id2 = create_res2.get_json()["id"]
+
+        # 4. Decline incident -> Must be deleted immediately!
+        decline_res = self.client.post(f"/api/incidents/{inc_id2}/decline")
+        self.assertEqual(decline_res.status_code, 200)
+        decline_data = decline_res.get_json()
+        self.assertTrue(decline_data.get("success"))
+
+        # 5. Verify the declined incident is deleted immediately
+        get_res = self.client.get(f"/api/incidents/{inc_id2}")
+        self.assertEqual(get_res.status_code, 404)
+
+    def test_cctv_detection_and_power_controls(self):
+        # 1. Update AI Detection mode to 'vaping' and start detection
+        res = self.client.post("/api/devices/cctv/detection", json={"mode": "vaping", "active": True})
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertEqual(data["mode"], "vaping")
+        self.assertTrue(data["active"])
+
+        # 2. Update AI Detection mode to 'smartphone'
+        res2 = self.client.post("/api/devices/cctv/detection", json={"mode": "smartphone"})
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(res2.get_json()["mode"], "smartphone")
+
+        # 3. End Detection
+        res3 = self.client.post("/api/devices/cctv/detection", json={"active": False})
+        self.assertEqual(res3.status_code, 200)
+        self.assertFalse(res3.get_json()["active"])
+
+        # 4. Toggle CCTV power
+        p_res = self.client.post("/api/devices/cctv/power", json={"camera_id": "cam-1", "power": False})
+        self.assertEqual(p_res.status_code, 200)
+        self.assertFalse(p_res.get_json()["cctv_1"])
+
+        # 5. Restore CCTV power
+        p_res2 = self.client.post("/api/devices/cctv/power", json={"camera_id": "ALL", "power": True})
+        self.assertEqual(p_res2.status_code, 200)
+        self.assertTrue(p_res2.get_json()["cctv_1"])
+        self.assertTrue(p_res2.get_json()["cctv_2"])
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ Firmware sketch and wiring guide for the **ESP32 microcontroller** connected to 
 
 1. Install **ESP32 by Espressif Systems** in Arduino IDE Boards Manager.
 2. Install **`ArduinoJson`** from Arduino Library Manager.
-3. Open [esp32_smart_classroom.ino](file:///c:/Users/ACER-Pc/Downloads/Thesis%20Real/Thesis/esp32/esp32_smart_classroom.ino) and update:
+3. Open `esp32_smart_classroom.ino` and update:
    - `WIFI_SSID`
    - `WIFI_PASSWORD`
    - `BACKEND_SERVER_IP` (run `ipconfig` on your PC to get your IPv4 address)
