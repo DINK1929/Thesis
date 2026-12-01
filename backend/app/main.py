@@ -1,30 +1,43 @@
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.staticfiles import StaticFiles
 from app.api.routes import health, devices, incidents
 from app.core.config import settings
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+LAN_ORIGIN_REGEX = (
+    r"^https?://(localhost|127\.0\.0\.1|"
+    r"10\.\d+\.\d+\.\d+|"
+    r"192\.168\.\d+\.\d+|"
+    r"172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup tasks: start background time-based schedule monitor (7:00 PM auto-shutoff) & 3-day incident retention cleaner
+    # Initialize schema & load persisted state from PostgreSQL, then start background tasks
     print(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}...")
-    schedule_task = asyncio.create_task(devices.schedule_monitor_loop())
+    devices.init_db_and_load_state()
+    scheduler_task = asyncio.create_task(devices.schedule_monitor_loop())
     incident_task = asyncio.create_task(incidents.incident_retention_cleaner_loop())
-    yield
-    # Shutdown tasks: cancel background tasks
-    print(f"Shutting down {settings.PROJECT_NAME}...")
-    schedule_task.cancel()
-    incident_task.cancel()
     try:
-        await schedule_task
-    except asyncio.CancelledError:
-        pass
-    try:
-        await incident_task
-    except asyncio.CancelledError:
-        pass
+        yield
+    finally:
+        scheduler_task.cancel()
+        incident_task.cancel()
+        try:
+            await scheduler_task
+        except asyncio.CancelledError:
+            pass
+        try:
+            await incident_task
+        except asyncio.CancelledError:
+            pass
+        print(f"Shutting down {settings.PROJECT_NAME}...")
 
 
 def create_application() -> FastAPI:
@@ -32,19 +45,33 @@ def create_application() -> FastAPI:
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
         openapi_url=f"{settings.API_V1_STR}/openapi.json",
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url=None,
+        redoc_url=None,
         lifespan=lifespan,
     )
 
-    # CORS configuration
+    if STATIC_DIR.exists():
+        application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    # CORS configuration (localhost + private LAN subnets for offline access)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
+        allow_origin_regex=LAN_ORIGIN_REGEX,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @application.get("/docs", include_in_schema=False)
+    async def offline_swagger_ui():
+        return get_swagger_ui_html(
+            openapi_url=application.openapi_url,
+            title=f"{settings.PROJECT_NAME} - Swagger UI",
+            swagger_js_url="/static/swagger-ui/swagger-ui-bundle.js",
+            swagger_css_url="/static/swagger-ui/swagger-ui.css",
+            swagger_favicon_url="",
+        )
 
     # Direct health check (/health) and versioned health check (/api/v1/health)
     application.include_router(health.router)

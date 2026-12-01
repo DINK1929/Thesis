@@ -1,74 +1,124 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<html lang="en" class="h-full dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}CCTV Surveillance Hub{% endblock %}</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- html2pdf for direct PDF export -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <title>{% block title %}SmartRoom &amp; CCTV Command Center{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+    <script src="{{ url_for('static', filename='vendor/tailwindcss.js') }}"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block head %}{% endblock %}
 </head>
-<body class="h-full flex flex-col bg-[#0b0f19] text-slate-200">
+<body class="min-h-full flex flex-col bg-[#070b14] text-slate-200 antialiased selection:bg-blue-500/30 selection:text-blue-200">
     <!-- Top Navigation Bar -->
-    <header class="bg-slate-900/90 border-b border-slate-800 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <a href="{{ url_for('main.index') }}" class="flex items-center space-x-2">
-                    <span class="inline-flex items-center justify-center p-2 bg-red-600/20 text-red-500 rounded-lg border border-red-500/30">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
-                        </svg>
-                    </span>
-                    <span class="font-bold text-lg tracking-tight text-white">CCTV <span class="text-red-500 font-mono text-sm uppercase px-1.5 py-0.5 rounded bg-red-500/10 border border-red-500/20">Live</span></span>
-                </a>
-
-                <nav class="hidden md:flex space-x-1 pl-6">
-                    <a href="{{ url_for('main.index') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.index' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Dashboard</a>
-                    <a href="{{ url_for('main.devices') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.devices' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">
-                        <span class="inline-flex items-center">
-                            <span class="w-2 h-2 rounded-full bg-amber-400 mr-1.5 animate-pulse"></span>
-                            Smart Devices
-                        </span>
+    <header class="sticky top-0 z-50 bg-[#0b1120]/85 backdrop-blur-xl border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="h-16 flex items-center justify-between gap-4">
+                <!-- Brand & Nav -->
+                <div class="flex items-center gap-6">
+                    <a href="{{ url_for('main.index') }}" class="flex items-center gap-3 group">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-600/20 border border-blue-400/20 group-hover:scale-105 transition-transform">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                        </div>
+                        <div class="leading-tight">
+                            <span class="font-bold text-sm sm:text-base tracking-tight text-white block">SmartClass <span class="text-blue-400">OS</span></span>
+                            <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 block">CCTV &amp; Automation</span>
+                        </div>
                     </a>
-                    <a href="{{ url_for('main.incidents') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.incidents' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">
-                        <span class="inline-flex items-center">
-                            <span class="w-2 h-2 rounded-full bg-red-500 mr-1.5 animate-ping"></span>
+                    <nav class="hidden md:flex items-center gap-1">
+                        <a href="{{ url_for('main.index') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all {% if request.endpoint == 'main.index' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
+                            Overview
+                        </a>
+                        <a href="{{ url_for('main.devices') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 {% if request.endpoint == 'main.devices' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                            Controls &amp; Schedule
+                        </a>
+                        <a href="{{ url_for('main.incidents') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 {% if request.endpoint == 'main.incidents' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
                             AI Approvals
-                            <span id="nav-pending-badge" class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30">!</span>
-                        </span>
-                    </a>
-                    <a href="{{ url_for('main.cameras') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.cameras' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Cameras (2 Feeds)</a>
-                    <a href="{{ url_for('main.logs') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.logs' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Event Logs</a>
-                    <a href="{{ url_for('main.settings') }}" class="px-3 py-2 text-sm font-medium rounded-md hover:bg-slate-800 transition-colors {% if request.endpoint == 'main.settings' %}text-white bg-slate-800{% else %}text-slate-400{% endif %}">Settings</a>
-                </nav>
+                            {% set _pending_cnt = pending_count if pending_count is defined else (pending_incidents if pending_incidents is number else 0) %}
+                            {% if _pending_cnt > 0 %}
+                            <span id="nav-pending-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30">{{ _pending_cnt }}</span>
+                            {% endif %}
+                        </a>
+                        <a href="{{ url_for('main.cameras') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all {% if request.endpoint == 'main.cameras' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
+                            CCTV Feeds
+                        </a>
+                        <a href="{{ url_for('main.logs') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all {% if request.endpoint == 'main.logs' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
+                            Activity Logs
+                        </a>
+                        <a href="{{ url_for('main.settings') }}" class="px-3.5 py-2 text-xs font-semibold rounded-lg transition-all {% if request.endpoint == 'main.settings' %}text-white bg-slate-800/90 shadow-inner border border-slate-700/70{% else %}text-slate-400 hover:text-slate-100 hover:bg-slate-800/50{% endif %}">
+                            System
+                        </a>
+                    </nav>
+                </div>
+
+                <!-- Right System Telemetry -->
+                <div class="flex items-center gap-2.5">
+                    <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-medium text-emerald-300">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        CCTV Always On
+                    </div>
+
+                    <div id="api-pill" class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-400">
+                        <span id="backend-status-badge" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                        <span id="backend-status-text">Syncing...</span>
+                    </div>
+
+                    <div class="px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs font-mono text-slate-300 tabular-nums">
+                        <span id="system-clock">--:--:--</span>
+                    </div>
+
+                    <!-- Mobile Menu Toggle -->
+                    <button type="button" id="mobile-menu-btn" onclick="toggleMobileNav()" class="md:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white" aria-label="Toggle Menu">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                </div>
             </div>
 
-            <!-- Header Right Info -->
-            <div class="flex items-center space-x-4 text-xs font-mono">
-                <!-- Backend API Status Indicator -->
-                <div class="hidden sm:flex items-center space-x-2 px-2.5 py-1 rounded bg-slate-800/80 border border-slate-700">
-                    <span id="backend-status-badge" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-                    <span id="backend-status-text" class="text-slate-400">Checking API...</span>
-                </div>
-
-                <div class="px-2.5 py-1 rounded bg-slate-800/60 border border-slate-800 text-slate-400">
-                    <span id="system-clock">--:--:--</span>
-                </div>
+            <!-- Mobile Nav Drawer -->
+            <div id="mobile-nav" class="hidden md:hidden pb-4 pt-2 border-t border-slate-800/80 space-y-1">
+                <a href="{{ url_for('main.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.index' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">Overview</a>
+                <a href="{{ url_for('main.devices') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.devices' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">Controls &amp; Schedule</a>
+                <a href="{{ url_for('main.incidents') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.incidents' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">AI Approvals</a>
+                <a href="{{ url_for('main.cameras') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.cameras' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">CCTV Feeds</a>
+                <a href="{{ url_for('main.logs') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.logs' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">Activity Logs</a>
+                <a href="{{ url_for('main.settings') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {% if request.endpoint == 'main.settings' %}bg-slate-800 text-white{% else %}text-slate-400 hover:bg-slate-800/50{% endif %}">System</a>
             </div>
         </div>
     </header>
 
     <!-- Main Content Area -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {% block content %}{% endblock %}
     </main>
 
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
     <!-- Footer -->
-    <footer class="border-t border-slate-800/80 bg-slate-900/60 py-4 text-center text-xs text-slate-500 font-mono">
-        CCTV Surveillance Platform &bull; Flask Web Frontend &bull; Thesis Project
+    <footer class="border-t border-slate-800/60 bg-[#090e1a] py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Smart Classroom Automation &amp; 24/7 CCTV Surveillance</span>
+            <span class="font-mono text-[11px] text-slate-600">ESP32 Relay Sync &bull; Classroom 1</span>
+        </div>
     </footer>
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>

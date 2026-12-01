@@ -15,6 +15,26 @@ class Settings(BaseSettings):
     # Database settings
     DATABASE_URL: str = "postgresql://thesis_user:thesis_password@database:5432/thesis_db"
 
+    # TP-Link Tapo Smart Plug settings (Local LAN control for the 4 Classroom E-Fans)
+    TAPO_ENABLED: bool = False
+    TAPO_PLUG_IP: str = ""
+    TAPO_USERNAME: str = ""
+    TAPO_PASSWORD: str = ""
+    TAPO_PLUG_MODEL: str = "generic"
+
+    # Tuya Smart Wi-Fi Wall Switch settings (Local LAN control for the 2 Classroom Lights)
+    TUYA_LIGHTS_ENABLED: bool = False
+    TUYA_SWITCH_1_ID: str = ""
+    TUYA_SWITCH_1_IP: str = ""
+    TUYA_SWITCH_1_KEY: str = ""
+    TUYA_SWITCH_1_VERSION: str = "auto"
+    TUYA_SWITCH_1_DPS: str = "1"
+    TUYA_SWITCH_2_ID: str = ""
+    TUYA_SWITCH_2_IP: str = ""
+    TUYA_SWITCH_2_KEY: str = ""
+    TUYA_SWITCH_2_VERSION: str = "auto"
+    TUYA_SWITCH_2_DPS: str = "1"
+
     # CORS configuration
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",

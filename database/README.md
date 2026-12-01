@@ -9,7 +9,7 @@ This folder contains the database initialization scripts and configuration for t
 | Service | Host Port | Internal Container Host | Default Database | Credentials |
 |---|---|---|---|---|
 | **PostgreSQL** | `5432` | `database:5432` | `thesis_db` | User: `thesis_user`<br>Password: `thesis_password` |
-| **pgAdmin 4** | `5050` | `http://localhost:5050` | N/A | Email: `admin@thesis.com`<br>Password: `admin` |
+| **pgAdmin 4** | `5050` | `http://localhost:5050` | N/A | Email: `admin@thesis.com`<br>Password: `admin123` |
 
 ---
 
@@ -19,7 +19,7 @@ This folder contains the database initialization scripts and configuration for t
    **[http://localhost:5050](http://localhost:5050)**
 2. Log in with:
    - **Email:** `admin@thesis.com`
-   - **Password:** `admin`
+   - **Password:** `admin123`
 3. Expand **Servers** in the left sidebar:
    - You will see **Thesis PostgreSQL** already pre-configured.
    - When prompted for the database password, enter: `thesis_password` (you can check "Save Password").
@@ -28,37 +28,47 @@ This folder contains the database initialization scripts and configuration for t
 
 ## 📂 Initialization Scripts
 
-Any `.sql` script placed inside the `init/` folder (`01-init.sql`, `02-smart-devices.sql`) is automatically executed when the PostgreSQL container is first initialized.
+Any `.sql` script placed inside the `init/` folder (`01-init.sql`, `02-smart-devices.sql`) is automatically executed when the PostgreSQL container is first initialized. In addition, the FastAPI backend ensures schema tables and columns are synchronized at startup.
 
 ---
 
 ## 💡 Smart Classroom Device Schema
 
-### 1. `classroom_device_states` (Column Matrix)
-Contains dedicated columns for the classroom's smart devices (all binary ON/OFF):
+### 1. `classroom_device_states` (Classroom Control Matrix)
+Contains the real-time state for the classroom:
 - `id` (SERIAL PRIMARY KEY)
-- `room_id` (VARCHAR) - e.g. `'classroom-1'`
-- `light_1` (BOOLEAN) - Front Light (ON/OFF)
-- `light_2` (BOOLEAN) - Rear Light (ON/OFF)
-- `fan_1` (BOOLEAN) - Left E-Fan (ON/OFF)
-- `fan_2` (BOOLEAN) - Center E-Fan (ON/OFF)
-- `fan_3` (BOOLEAN) - Right E-Fan (ON/OFF)
+- `room_id` (VARCHAR) - `'classroom-1'`
+- `lights_on` (BOOLEAN) - Unified Master Switch for Classroom Lights (ON/OFF)
+- `fans_on` (BOOLEAN) - Unified Master Switch for Classroom E-Fans (ON/OFF)
+- `light_1`, `light_2` (BOOLEAN) - Front & Rear Light states (synchronized with `lights_on`)
+- `fan_1`, `fan_2`, `fan_3`, `fan_4` (BOOLEAN) - All 4 E-Fan states (synchronized with `fans_on`)
+- `cctv_always_on` (BOOLEAN) - CCTV video stream stays ALWAYS ON (`TRUE`)
+- `cctv_detection_active` (BOOLEAN) - AI/Motion detection state (`TRUE` = Started, `FALSE` = Ended)
+- `cctv_detection_target` (VARCHAR) - Detection mode (`'vaping'`, `'phone_use'`, `'both'`)
 - `control_mode` (VARCHAR) - `'manual'`, `'automatic'`, `'scheduled'`
 - `updated_at` (TIMESTAMP)
 
-### 2. `smart_devices` (Normalized Relational Table)
-Individual record for each device with metadata and pin mapping:
+### 2. `device_schedules` (Time-Based Auto-Shutoff)
+Stores the automated shutoff rules:
+- `id` (SERIAL PRIMARY KEY)
+- `name` (VARCHAR) - e.g., `'Evening Auto-Shutoff (7:00 PM)'`
+- `target_devices` (VARCHAR) - `'LIGHTS_FANS_CCTV_DETECTION'`
+- `action` (VARCHAR) - `'OFF'`
+- `trigger_time` (VARCHAR) - Default `'19:00:00'` (7:00 PM)
+- `enabled` (BOOLEAN) - Whether the time-based switch is enabled (`TRUE`) or disabled (`FALSE`)
+- `last_triggered` (TIMESTAMP)
+
+### 3. `smart_devices` (Hardware Relay Mapping)
+Individual hardware node record for ESP32 relay wiring:
 - `light-1`: Light 1 (Front) (GPIO 18)
 - `light-2`: Light 2 (Rear) (GPIO 19)
-- `fan-1`: E-Fan 1 (Left) (GPIO 21)
-- `fan-2`: E-Fan 2 (Center) (GPIO 22)
-- `fan-3`: E-Fan 3 (Right) (GPIO 23)
+- `fan-1`: E-Fan 1 (Front Left) (Tapo Smart Wi-Fi Plug)
+- `fan-2`: E-Fan 2 (Front Right) (Tapo Smart Wi-Fi Plug)
+- `fan-3`: E-Fan 3 (Rear Left) (Tapo Smart Wi-Fi Plug)
+- `fan-4`: E-Fan 4 (Rear Right) (Tapo Smart Wi-Fi Plug)
 
-### 3. `device_activity_logs`
-Audit log storing every state change, toggle, speed adjustment, and triggers from motion or user input.
-
-### 4. `device_schedules` (Time-based Automation)
-Handles the 7:00 PM auto-shutoff routine.
+### 4. `device_activity_logs`
+Audit log storing every switch toggle, CCTV detection start/end, schedule update, and 7:00 PM auto-shutoff execution.
 
 ---
 
@@ -82,14 +92,3 @@ Stores detected violations from the **2 Classroom CCTV Cameras** (`cam-1` Front,
 #### Retention & Privacy Rules:
 - **When Declined**: Deleted permanently and immediately.
 - **When Approved**: Saved for **3 days**, exportable as official **PDF Incident Report**, and purged automatically after 3 days.
-Automated schedules for smart devices:
-- `id`: Primary key
-- `name`: e.g. `'Evening Auto-Shutoff (7:00 PM)'`
-- `target_devices`: `'ALL'` or specific device ID
-- `action`: `'OFF'` or `'ON'`
-- `trigger_time`: `'19:00:00'` (7:00 PM)
-- `days_of_week`: `'ALL'`
-- `enabled`: `TRUE` / `FALSE`
-
-
-

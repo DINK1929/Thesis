@@ -1,31 +1,70 @@
 {% extends "base.html" %}
 
-{% block title %}Settings &bull; CCTV Surveillance{% endblock %}
+{% block title %}System &bull; SmartClass OS{% endblock %}
 
 {% block content %}
 <div class="space-y-6 max-w-4xl">
     <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">System Settings</h1>
-        <p class="text-sm text-slate-400">Configure connection settings and integration with the backend</p>
+        <h1 class="text-2xl font-bold text-white tracking-tight">System Architecture &amp; Diagnostics</h1>
+        <p class="text-sm text-slate-400">Backend API connectivity, ESP32 sync endpoints, and service links</p>
     </div>
 
-    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6 shadow-sm">
-        <div>
-            <h2 class="text-base font-semibold text-white mb-1">FastAPI Backend Connection</h2>
-            <p class="text-xs text-slate-400">The CCTV website can forward stream metadata, detection events, and logs to the Thesis Backend API.</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Backend Connectivity -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+            <h2 class="text-base font-bold text-white">FastAPI Backend Service</h2>
+            <div class="space-y-3 font-mono text-xs">
+                <div>
+                    <label class="block text-slate-400 mb-1">Internal Docker API URL</label>
+                    <input type="text" value="{{ backend_url }}" readonly class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Browser Swagger Docs URL</label>
+                    <input type="text" value="{{ public_backend_url }}/docs" readonly class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200">
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 pt-2">
+                <a href="{{ url_for('api.check_backend_status') }}" target="_blank" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition text-xs font-semibold">
+                    Check API Health
+                </a>
+                <a href="{{ public_backend_url }}/docs" target="_blank" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700 transition text-xs font-semibold">
+                    Open Swagger UI
+                </a>
+            </div>
         </div>
 
-        <div class="space-y-4 font-mono text-xs">
-            <div>
-                <label class="block text-slate-400 mb-1">Backend Base URL</label>
-                <input type="text" value="{{ backend_url }}" readonly class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
-            </div>
-
-            <div class="flex items-center gap-3 pt-2">
-                <a href="{{ url_for('api.check_backend_status') }}" target="_blank" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition font-sans text-xs font-medium">
-                    Test Backend Connection
-                </a>
-                <span class="text-slate-500 font-sans text-xs">Returns JSON connectivity status via <code>/api/backend-status</code></span>
+        <!-- ESP32 & Schedule Summary -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+            <h2 class="text-base font-bold text-white">ESP32 &amp; Time Switch Config</h2>
+            <div class="space-y-2.5 text-xs font-mono">
+                <div class="flex justify-between py-2 border-b border-slate-800/70">
+                    <span class="text-slate-400">Auto-Shutoff Status</span>
+                    <span class="{% if schedule.enabled %}text-emerald-400{% else %}text-slate-500{% endif %} font-bold">{{ 'ENABLED' if schedule.enabled else 'DISABLED' }}</span>
+                </div>
+                <div class="flex justify-between py-2 border-b border-slate-800/70">
+                    <span class="text-slate-400">Trigger Time</span>
+                    <span class="text-white">{{ schedule.trigger_time }} (UTC+8)</span>
+                </div>
+                <div class="flex justify-between py-2 border-b border-slate-800/70">
+                    <span class="text-slate-400">ESP32 Poll Endpoint</span>
+                    <span class="text-cyan-300">/api/v1/devices/esp32/status</span>
+                </div>
+                <div class="flex justify-between py-2 border-b border-slate-800/70">
+                    <span class="text-slate-400">Tuya Switches (2 Lights)</span>
+                    <a href="{{ url_for('main.devices') }}" class="{% if tuya.enabled and tuya.last_sync_ok %}text-emerald-400{% elif tuya.enabled %}text-amber-400{% else %}text-slate-400{% endif %} hover:underline">
+                        {% if tuya.enabled and tuya.last_sync_ok %}Connected ({{ tuya.configured_count }}){% elif tuya.enabled %}Enabled ({{ tuya.configured_count }} configured){% else %}Configure in Controls{% endif %}
+                    </a>
+                </div>
+                <div class="flex justify-between py-2 border-b border-slate-800/70">
+                    <span class="text-slate-400">Tapo Plug (4 E-Fans)</span>
+                    <a href="{{ url_for('main.devices') }}" class="{% if tapo.enabled and tapo.last_sync_ok %}text-emerald-400{% elif tapo.enabled %}text-amber-400{% else %}text-slate-400{% endif %} hover:underline">
+                        {% if tapo.enabled and tapo.last_sync_ok %}Connected ({{ tapo.plug_ip }}){% elif tapo.enabled %}Enabled ({{ tapo.plug_ip or 'No IP' }}){% else %}Configure in Controls{% endif %}
+                    </a>
+                </div>
+                <div class="flex justify-between py-2">
+                    <span class="text-slate-400">Database Admin (pgAdmin)</span>
+                    <a href="{{ pgadmin_url }}" target="_blank" class="text-blue-400 hover:underline">{{ pgadmin_url }}</a>
+                </div>
             </div>
         </div>
     </div>

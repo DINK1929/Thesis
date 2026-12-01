@@ -1,10 +1,18 @@
 /*
- * ===================================================================================
- * Thesis Project: Smart Classroom Device Controller
- * Hardware: ESP32 DevKit V1 (30 or 38 pins)
- * Devices Controlled: 2 Lights (GPIO 18, 19) + 3 E-Fans (GPIO 21, 22, 23)
- * Feature: Real-time API Sync + 7:00 PM (19:00) Automatic Time-Based Shutoff
- * ===================================================================================
+ * =====================================================================
+ * ESP32 Smart Classroom Breaker Controller (Lights + Time Auto-Shutoff)
+ * =====================================================================
+ * Hardware Architecture:
+ *   - ESP32 is connected ONLY to the Classroom Breaker (Lights):
+ *       -> GPIO 18 & GPIO 19 drive Light 1 & Light 2 together
+ *   - Classroom E-Fans (4 units) are NOT connected to the ESP32; they are
+ *     plugged into a single Tapo Mini Smart Wi-Fi Plug controlled directly
+ *     over the local network by the FastAPI backend.
+ *   - Syncs Time-Based Auto-Shutoff status (Enabled/Disabled + Target Time)
+ *     with dual fail-safe local NTP clock shutoff for the breaker.
+ *
+ * Dependencies (Install via Arduino Library Manager):
+ *   - ArduinoJson (v6.x or v7.x) by Benoit Blanchon
  */
 
 #include <WiFi.h>
@@ -12,244 +20,189 @@
 #include <ArduinoJson.h>
 #include <time.h>
 
-// -----------------------------------------------------------------------------------
-// 1. Wi-Fi & Backend Configuration
-// -----------------------------------------------------------------------------------
-const char* WIFI_SSID     = "YOUR_WIFI_NAME";        // Replace with your Wi-Fi SSID
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";    // Replace with your Wi-Fi Password
+// ---------------------------------------------------------------------
+// 1. CONFIGURATION (EDIT THESE FOR YOUR NETWORK)
+// ---------------------------------------------------------------------
+const char* WIFI_SSID         = "YOUR_WIFI_SSID";
+const char* WIFI_PASSWORD     = "YOUR_WIFI_PASSWORD";
+const char* BACKEND_SERVER_IP = "192.168.1.100"; // Run 'ipconfig' to find PC IPv4
+const int   BACKEND_PORT      = 8000;
 
-// Replace with your computer's local IP address on the same Wi-Fi (e.g. 192.168.1.100)
-// To check your computer IP: Open PowerShell and run 'ipconfig'
-const char* BACKEND_SERVER_IP   = "192.168.1.100";
-const int   BACKEND_SERVER_PORT = 8000;
+// Relay logic: true = Active-LOW (0V triggers relay), false = Active-HIGH (3.3V triggers relay)
+const bool RELAY_ACTIVE_LOW   = true;
 
-// API Endpoints
-String STATUS_ENDPOINT    = String("http://") + BACKEND_SERVER_IP + ":" + BACKEND_SERVER_PORT + "/api/v1/devices/esp32/status";
-String HEARTBEAT_ENDPOINT = String("http://") + BACKEND_SERVER_IP + ":" + BACKEND_SERVER_PORT + "/api/v1/devices/esp32/heartbeat";
+// Polling & Heartbeat Intervals
+const unsigned long POLL_INTERVAL_MS      = 1500;
+const unsigned long HEARTBEAT_INTERVAL_MS = 15000;
 
-// -----------------------------------------------------------------------------------
-// 2. Hardware Relay Pin Assignments
-// -----------------------------------------------------------------------------------
-const int RELAY_LIGHT_1 = 18;  // Light 1 (Front Board Area)
-const int RELAY_LIGHT_2 = 19;  // Light 2 (Rear Classroom Area)
-const int RELAY_FAN_1   = 21;  // E-Fan 1 (Left Wall)
-const int RELAY_FAN_2   = 22;  // E-Fan 2 (Center Ceiling)
-const int RELAY_FAN_3   = 23;  // E-Fan 3 (Right Wall)
+// NTP Timezone (UTC+8 = 28800 seconds)
+const long GMT_OFFSET_SEC      = 8 * 3600;
+const int  DAYLIGHT_OFFSET_SEC = 0;
+const char* NTP_SERVER         = "pool.ntp.org";
 
-// Relay Logic: Most 5V relay modules are ACTIVE-LOW (LOW = ON, HIGH = OFF).
-// If your relay module is Active-HIGH, set this to false.
-const bool RELAY_ACTIVE_LOW = true;
+// ---------------------------------------------------------------------
+// 2. GPIO PIN DEFINITIONS (ESP32 Breaker Relays Only)
+// ---------------------------------------------------------------------
+const int PIN_LIGHT_1 = 18;
+const int PIN_LIGHT_2 = 19;
 
-#define RELAY_STATE_ON  (RELAY_ACTIVE_LOW ? LOW : HIGH)
-#define RELAY_STATE_OFF (RELAY_ACTIVE_LOW ? HIGH : LOW)
+// ---------------------------------------------------------------------
+// 3. STATE VARIABLES
+// ---------------------------------------------------------------------
+bool stateLightsOn        = false;
+bool autoShutoffEnabled   = true;
+int  shutoffTargetHour    = 19; // Default 7:00 PM
+int  shutoffTargetMinute  = 0;
+int  lastTriggeredDay     = -1;
 
-// -----------------------------------------------------------------------------------
-// 3. NTP Time Configuration (UTC+8 for Philippines / Local Timezone)
-// -----------------------------------------------------------------------------------
-const char* NTP_SERVER          = "pool.ntp.org";
-const long  GMT_OFFSET_SEC      = 8 * 3600;  // UTC+8: 28800 seconds
-const int   DAYLIGHT_OFFSET_SEC = 0;
-
-// -----------------------------------------------------------------------------------
-// 4. Timing Variables
-// -----------------------------------------------------------------------------------
 unsigned long lastPollTime      = 0;
-const unsigned long POLL_INTERVAL = 1500;  // Poll backend every 1.5 seconds
-
 unsigned long lastHeartbeatTime = 0;
-const unsigned long HEARTBEAT_INTERVAL = 30000; // Heartbeat every 30 seconds
 
-int lastAutoShutoffDay = -1;  // Prevent repeating shutoff multiple times during 19:00 minute
-
-// Track current physical state of relays
-bool state_light_1 = false;
-bool state_light_2 = false;
-bool state_fan_1   = false;
-bool state_fan_2   = false;
-bool state_fan_3   = false;
-
-// -----------------------------------------------------------------------------------
-// Helper: Apply Relay States to Physical Pins
-// -----------------------------------------------------------------------------------
-void applyRelays(bool l1, bool l2, bool f1, bool f2, bool f3) {
-    state_light_1 = l1;
-    state_light_2 = l2;
-    state_fan_1   = f1;
-    state_fan_2   = f2;
-    state_fan_3   = f3;
-
-    digitalWrite(RELAY_LIGHT_1, l1 ? RELAY_STATE_ON : RELAY_STATE_OFF);
-    digitalWrite(RELAY_LIGHT_2, l2 ? RELAY_STATE_ON : RELAY_STATE_OFF);
-    digitalWrite(RELAY_FAN_1,   f1 ? RELAY_STATE_ON : RELAY_STATE_OFF);
-    digitalWrite(RELAY_FAN_2,   f2 ? RELAY_STATE_ON : RELAY_STATE_OFF);
-    digitalWrite(RELAY_FAN_3,   f3 ? RELAY_STATE_ON : RELAY_STATE_OFF);
+void writeRelay(int pin, bool isOn) {
+  if (RELAY_ACTIVE_LOW) {
+    digitalWrite(pin, isOn ? LOW : HIGH);
+  } else {
+    digitalWrite(pin, isOn ? HIGH : LOW);
+  }
 }
 
-// -----------------------------------------------------------------------------------
-// Helper: Turn OFF All 5 Smart Devices (Emergency / 7:00 PM Shutoff)
-// -----------------------------------------------------------------------------------
-void shutOffAllDevices(const char* reason) {
-    Serial.println(String("[SHUTOFF] >>> ") + reason + " - Turning OFF all 5 devices!");
-    applyRelays(false, false, false, false, false);
+void applyBreakerRelays() {
+  writeRelay(PIN_LIGHT_1, stateLightsOn);
+  writeRelay(PIN_LIGHT_2, stateLightsOn);
 }
 
-// -----------------------------------------------------------------------------------
-// Helper: Check Local Clock for 7:00 PM (19:00) Auto-Shutoff Fail-safe
-// -----------------------------------------------------------------------------------
-void checkLocalTimeSchedule() {
-    struct tm timeinfo;
-    if (!getLocalTime(&timeinfo)) {
-        return; // Time not yet synced via NTP
-    }
-
-    // 7:00 PM is 19:00:00
-    if (timeinfo.tm_hour == 19 && timeinfo.tm_min == 0) {
-        if (lastAutoShutoffDay != timeinfo.tm_mday) {
-            lastAutoShutoffDay = timeinfo.tm_mday;
-            shutOffAllDevices("Local 7:00 PM Clock Reached");
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------------
-// Helper: Connect to Wi-Fi
-// -----------------------------------------------------------------------------------
 void connectWiFi() {
-    if (WiFi.status() == WL_CONNECTED) return;
+  if (WiFi.status() == WL_CONNECTED) return;
 
-    Serial.print("[WiFi] Connecting to: ");
-    Serial.println(WIFI_SSID);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print("[WiFi] Connecting to ");
+  Serial.println(WIFI_SSID);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-    int attempts = 0;
-    while (WiFi.status() != WL_CONNECTED && attempts < 20) {
-        delay(500);
-        Serial.print(".");
-        attempts++;
-    }
+  int attempts = 0;
+  while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+    delay(500);
+    Serial.print(".");
+    attempts++;
+  }
 
-    if (WiFi.status() == WL_CONNECTED) {
-        Serial.println("\n[WiFi] Connected successfully!");
-        Serial.print("[WiFi] ESP32 IP Address: ");
-        Serial.println(WiFi.localIP());
-        configTime(GMT_OFFSET_SEC, DAYLIGHT_OFFSET_SEC, NTP_SERVER);
-    } else {
-        Serial.println("\n[WiFi] Connection timed out. Will retry...");
-    }
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\n[WiFi] Connected! IP: " + WiFi.localIP().toString());
+    configTime(GMT_OFFSET_SEC, DAYLIGHT_OFFSET_SEC, NTP_SERVER);
+  } else {
+    Serial.println("\n[WiFi] Connection failed, retrying later.");
+  }
 }
 
-// -----------------------------------------------------------------------------------
-// Polling Function: Fetch Relay States & Server Time from Backend
-// -----------------------------------------------------------------------------------
+void parseShutoffTime(const char* timeStr) {
+  if (!timeStr) return;
+  int h = 19, m = 0;
+  if (sscanf(timeStr, "%d:%d", &h, &m) == 2) {
+    shutoffTargetHour   = h;
+    shutoffTargetMinute = m;
+  }
+}
+
 void pollBackendStatus() {
-    if (WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.status() != WL_CONNECTED) return;
 
-    HTTPClient http;
-    http.begin(STATUS_ENDPOINT);
-    http.setTimeout(1200);
+  HTTPClient http;
+  String url = "http://" + String(BACKEND_SERVER_IP) + ":" + String(BACKEND_PORT) + "/api/v1/devices/esp32/status";
+  http.begin(url);
+  http.setTimeout(2500);
 
-    int httpCode = http.GET();
-    if (httpCode == HTTP_CODE_OK) {
-        String payload = http.getString();
+  int httpCode = http.GET();
+  if (httpCode == HTTP_CODE_OK) {
+    String payload = http.getString();
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, payload);
 
-        StaticJsonDocument<768> doc;
-        DeserializationError error = deserializeJson(doc, payload);
+    if (!err) {
+      bool newLights = doc["lights_on"] | false;
+      autoShutoffEnabled = doc["auto_shutoff_enabled"] | true;
+      parseShutoffTime(doc["auto_shutoff_time"] | "19:00:00");
 
-        if (!error) {
-            bool l1 = doc["devices"]["light_1"] | false;
-            bool l2 = doc["devices"]["light_2"] | false;
-            bool f1 = doc["devices"]["fan_1"]   | false;
-            bool f2 = doc["devices"]["fan_2"]   | false;
-            bool f3 = doc["devices"]["fan_3"]   | false;
-
-            // Only update and log if states changed
-            if (l1 != state_light_1 || l2 != state_light_2 ||
-                f1 != state_fan_1   || f2 != state_fan_2   || f3 != state_fan_3) {
-                Serial.printf("[SYNC] Updated States: L1=%d, L2=%d, F1=%d, F2=%d, F3=%d\n",
-                              l1, l2, f1, f2, f3);
-                applyRelays(l1, l2, f1, f2, f3);
-            }
-        }
-    } else {
-        // HTTP request failed
-        // Serial.printf("[HTTP] GET failed, code: %d\n", httpCode);
+      if (newLights != stateLightsOn) {
+        stateLightsOn = newLights;
+        applyBreakerRelays();
+        Serial.printf("[SYNC] Breaker Lights=%s | AutoShutoff=%s (%02d:%02d)\n",
+                      stateLightsOn ? "ON" : "OFF",
+                      autoShutoffEnabled ? "ENABLED" : "DISABLED",
+                      shutoffTargetHour, shutoffTargetMinute);
+      }
     }
-    http.end();
+  } else {
+    Serial.printf("[HTTP] Poll failed: %d\n", httpCode);
+  }
+  http.end();
 }
 
-// -----------------------------------------------------------------------------------
-// Heartbeat Function: Send telemetry to Backend
-// -----------------------------------------------------------------------------------
 void sendHeartbeat() {
-    if (WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.status() != WL_CONNECTED) return;
 
-    HTTPClient http;
-    http.begin(HEARTBEAT_ENDPOINT);
-    http.addHeader("Content-Type", "application/json");
+  HTTPClient http;
+  String url = "http://" + String(BACKEND_SERVER_IP) + ":" + String(BACKEND_PORT) + "/api/v1/devices/esp32/heartbeat";
+  http.begin(url);
+  http.addHeader("Content-Type", "application/json");
+  http.setTimeout(2000);
 
-    StaticJsonDocument<256> doc;
-    doc["ip_address"]      = WiFi.localIP().toString();
-    doc["wifi_rssi"]       = WiFi.RSSI();
-    doc["uptime_seconds"]  = millis() / 1000;
-    doc["mac_address"]     = WiFi.macAddress();
-    doc["firmware_version"]= "1.0.0";
+  JsonDocument doc;
+  doc["ip_address"]       = WiFi.localIP().toString();
+  doc["wifi_rssi"]        = WiFi.RSSI();
+  doc["uptime_seconds"]   = millis() / 1000;
+  doc["mac_address"]      = WiFi.macAddress();
+  doc["firmware_version"] = "1.2.0";
 
-    String jsonString;
-    serializeJson(doc, jsonString);
-
-    int httpCode = http.POST(jsonString);
-    if (httpCode == HTTP_CODE_OK) {
-        // Heartbeat acknowledged
-    }
-    http.end();
+  String body;
+  serializeJson(doc, body);
+  http.POST(body);
+  http.end();
 }
 
-// -----------------------------------------------------------------------------------
-// SETUP
-// -----------------------------------------------------------------------------------
+void checkLocalFailSafeShutoff() {
+  if (!autoShutoffEnabled) return;
+
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo, 100)) return;
+
+  if (timeinfo.tm_hour == shutoffTargetHour &&
+      timeinfo.tm_min == shutoffTargetMinute &&
+      lastTriggeredDay != timeinfo.tm_mday) {
+    lastTriggeredDay = timeinfo.tm_mday;
+    Serial.println("[FAIL-SAFE] Scheduled auto-shutoff triggered! Turning OFF Breaker Lights.");
+    stateLightsOn = false;
+    applyBreakerRelays();
+  }
+}
+
 void setup() {
-    Serial.begin(115200);
-    delay(1000);
-    Serial.println("\n========================================================");
-    Serial.println("   ESP32 SMART CLASSROOM CONTROLLER INITIALIZING");
-    Serial.println("========================================================");
+  Serial.begin(115200);
+  delay(300);
 
-    // Initialize Relay Output Pins
-    pinMode(RELAY_LIGHT_1, OUTPUT);
-    pinMode(RELAY_LIGHT_2, OUTPUT);
-    pinMode(RELAY_FAN_1,   OUTPUT);
-    pinMode(RELAY_FAN_2,   OUTPUT);
-    pinMode(RELAY_FAN_3,   OUTPUT);
+  pinMode(PIN_LIGHT_1, OUTPUT);
+  pinMode(PIN_LIGHT_2, OUTPUT);
+  applyBreakerRelays();
 
-    // Default: Start with all devices OFF for safety
-    shutOffAllDevices("Initial Boot Default");
-
-    // Connect to Wi-Fi
-    connectWiFi();
+  connectWiFi();
+  pollBackendStatus();
+  sendHeartbeat();
 }
 
-// -----------------------------------------------------------------------------------
-// MAIN LOOP
-// -----------------------------------------------------------------------------------
 void loop() {
-    // 1. Maintain Wi-Fi connection
-    if (WiFi.status() != WL_CONNECTED) {
-        connectWiFi();
-    }
+  if (WiFi.status() != WL_CONNECTED) {
+    connectWiFi();
+  }
 
-    // 2. Poll Backend status every POLL_INTERVAL ms
-    unsigned long currentMillis = millis();
-    if (currentMillis - lastPollTime >= POLL_INTERVAL) {
-        lastPollTime = currentMillis;
-        pollBackendStatus();
-    }
+  unsigned long now = millis();
+  if (now - lastPollTime >= POLL_INTERVAL_MS) {
+    lastPollTime = now;
+    pollBackendStatus();
+  }
 
-    // 3. Fail-safe local clock check for 7:00 PM auto shutoff
-    checkLocalTimeSchedule();
+  if (now - lastHeartbeatTime >= HEARTBEAT_INTERVAL_MS) {
+    lastHeartbeatTime = now;
+    sendHeartbeat();
+  }
 
-    // 4. Send telemetry heartbeat every HEARTBEAT_INTERVAL ms
-    if (currentMillis - lastHeartbeatTime >= HEARTBEAT_INTERVAL) {
-        lastHeartbeatTime = currentMillis;
-        sendHeartbeat();
-    }
+  checkLocalFailSafeShutoff();
 }
