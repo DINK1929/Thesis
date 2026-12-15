@@ -37,3 +37,6 @@ htmlcov/
 .idea/
 *.swp
 *.swo
+
+# Persisted camera credentials/config
+data/cameras_config.json

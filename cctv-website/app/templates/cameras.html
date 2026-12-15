@@ -1,136 +1,709 @@
 {% extends "base.html" %}
 
-{% block title %}Classroom CCTV Feeds &bull; AI Detection{% endblock %}
+{% block title %}CCTV Feeds &bull; SmartClass OS{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <!-- Top Header, Tapo C310 Connection & AI Detection Controls -->
+    <div class="glass-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
-                    Classroom Surveillance
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    <span class="rec-dot"></span> ALL CAMERAS ALWAYS ON
                 </span>
-                <span class="text-xs text-slate-500 font-mono">2 Live Feeds &bull; Vision Detection Active</span>
+                <span id="cameras-live-summary" class="text-xs font-mono text-slate-400">
+                    {{ cameras|length }} Channels &bull; Tapo C310 RTSP Ready
+                </span>
+                <a href="{{ url_for('main.incidents') }}" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-400 animate-ping"></span>
+                    AI Approvals ({{ pending_incidents|default(0) }}) &rarr;
+                </a>
             </div>
-            <h1 class="text-2xl font-bold text-white tracking-tight mt-1">CCTV Monitoring &amp; AI Detection</h1>
-            <p class="text-sm text-slate-400">Conducts automated detection for Vaping and Unauthorized Smartphone Use on 2 CCTV cameras</p>
+            <h1 class="text-2xl font-bold text-white tracking-tight">24/7 CCTV Feeds (Tapo C310)</h1>
+            <p class="text-sm text-slate-400">Live Tapo C310 RTSP feeds stay continuously online; start or end AI detection or configure camera streams</p>
         </div>
-        <div class="flex items-center gap-2">
-            <a href="{{ url_for('main.incidents') }}" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold shadow-sm transition">
-                <span class="w-2 h-2 rounded-full bg-white mr-1.5 animate-ping"></span>
-                Review Approvals in Smart App &rarr;
-            </a>
+
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
+            {% set cur_target = classroom_state.cctv_detection_target or 'both' %}
+            <div class="inline-flex items-center bg-slate-950/90 border border-slate-800 rounded-xl p-1">
+                <button type="button" onclick="setCamerasPageTarget('vaping')" data-target="vaping" class="cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition {% if cur_target == 'vaping' %}bg-indigo-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Vaping
+                </button>
+                <button type="button" onclick="setCamerasPageTarget('phone_use')" data-target="phone_use" class="cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition {% if cur_target == 'phone_use' %}bg-indigo-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Unauthorized Phone Use
+                </button>
+                <button type="button" onclick="setCamerasPageTarget('both')" data-target="both" class="cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition {% if cur_target == 'both' %}bg-indigo-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">
+                    Both
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="cam-page-status" class="px-3 py-1.5 rounded-xl text-xs font-mono border {% if classroom_state.cctv_detection_active %}bg-indigo-500/15 text-indigo-300 border-indigo-500/30{% else %}bg-slate-900 text-slate-400 border-slate-800{% endif %}">
+                    {{ 'ACTIVE' if classroom_state.cctv_detection_active else 'ENDED' }}
+                </span>
+                <button type="button" onclick="toggleCamerasPageDetection(true)" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/20">
+                    Start Detection
+                </button>
+                <button type="button" onclick="toggleCamerasPageDetection(false)" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-bold transition">
+                    End Detection
+                </button>
+                <button type="button" onclick="openConfigModal('cam-1')" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm transition">
+                    <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    Connect Tapo C310
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- AI Vision Detection Control Bar -->
-    <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-        <div class="flex items-center space-x-3">
-            <div class="p-2 bg-purple-500/10 text-purple-400 rounded-lg border border-purple-500/20">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-            </div>
-            <div>
-                <span class="font-bold text-white flex items-center gap-2">
-                    <span>AI Vision Engine: ACTIVE</span>
-                    <span id="cam-page-target-badge" class="px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">Target: Both (Vaping &amp; Phone)</span>
-                </span>
-                <p class="text-slate-400 mt-0.5">Mode configured from the Smart Devices page. Dispatches screenshot notifications to the Smart Devices Application.</p>
-            </div>
-        </div>
-        <div class="flex items-center space-x-2 font-mono text-[11px]">
-            <a href="{{ url_for('main.devices') }}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center space-x-1">
-                <span>Configure in Smart Devices</span>
-                <span>&rarr;</span>
-            </a>
-            <span class="px-2 py-1 rounded bg-slate-800 text-slate-300">2 Cameras</span>
-        </div>
-    </div>
-
-    <!-- 2 CCTV Cameras Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- 2 Tapo C310 CCTV Cameras Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {% for camera in cameras %}
-        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg hover:border-slate-700 transition space-y-3">
-            <div class="cctv-feed relative">
+        <div id="camera-card-{{ camera.id }}" class="glass-card rounded-2xl overflow-hidden shadow-lg hover:border-slate-700 transition flex flex-col">
+            <!-- Live Video Viewport -->
+            <div class="cctv-feed relative bg-slate-950 {% if classroom_state.cctv_detection_active %}detection-scanning{% endif %}">
+                <div class="detection-scan-line {% if not classroom_state.cctv_detection_active %}hidden{% endif %}"></div>
                 <div class="cctv-overlay-header">
                     <div class="flex items-center space-x-2">
-                        <span class="bg-red-600/80 px-1.5 py-0.5 rounded text-white font-bold text-[10px]">
-                            <span class="rec-dot mr-1"></span> REC
+                        <span id="rec-badge-{{ camera.id }}" class="{% if camera.status == 'online' %}bg-red-600/85{% else %}bg-slate-700/80{% endif %} px-1.5 py-0.5 rounded text-white font-bold text-[10px] flex items-center">
+                            <span class="rec-dot mr-1 {% if camera.status != 'online' %}hidden{% endif %}" id="rec-dot-{{ camera.id }}"></span>
+                            <span id="rec-text-{{ camera.id }}">{% if camera.status == 'online' %}LIVE{% else %}{{ camera.status | upper }}{% endif %}</span>
                         </span>
-                        <span class="bg-black/60 px-1.5 py-0.5 rounded text-white">{{ camera.id | upper }}</span>
+                        <span class="bg-black/70 px-1.5 py-0.5 rounded text-white font-semibold">{{ camera.id | upper }} &bull; {{ camera.model | default('Tapo C310') }}</span>
                     </div>
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-200 live-timestamp">--</span>
+                    <span class="bg-black/70 px-1.5 py-0.5 rounded text-slate-200 live-timestamp">--</span>
                 </div>
 
-                <div class="feed-placeholder">
-                    <svg class="w-12 h-12 text-slate-700 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <!-- Live MJPEG Feed Image -->
+                <img
+                    id="stream-img-{{ camera.id }}"
+                    class="w-full h-full object-contain bg-black {% if not (camera.configured and camera.enabled and camera.powered_on) %}hidden{% endif %}"
+                    alt="{{ camera.name }} Live Feed"
+                    {% if camera.configured and camera.enabled and camera.powered_on %}
+                    src="/api/cameras/{{ camera.id }}/stream"
+                    {% endif %}
+                    onload="handleStreamLoaded('{{ camera.id }}')"
+                    onerror="handleStreamError('{{ camera.id }}')"
+                >
+
+                <!-- Placeholder / Connection State Overlay -->
+                <div id="feed-overlay-{{ camera.id }}" class="feed-placeholder absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/90 z-[5] {% if camera.status == 'online' %}hidden{% endif %}">
+                    <svg class="w-12 h-12 text-slate-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
                     </svg>
-                    <span class="text-xs font-mono text-slate-500">{{ camera.name }}</span>
-                    <span class="text-[11px] text-slate-600 font-mono mt-1">AI Detection Stream Ready</span>
+                    <span id="overlay-title-{{ camera.id }}" class="text-xs font-mono font-semibold text-slate-300">
+                        {% if not camera.configured %}
+                            Tapo C310 Not Connected Yet
+                        {% elif not camera.powered_on %}
+                            Camera Powered OFF (Standby)
+                        {% elif not camera.enabled %}
+                            Stream Disconnected
+                        {% else %}
+                            Connecting to Tapo C310 RTSP Stream...
+                        {% endif %}
+                    </span>
+                    <span id="overlay-subtitle-{{ camera.id }}" class="text-[11px] text-slate-400 font-mono mt-1 max-w-md">
+                        {% if camera.last_error %}
+                            {{ camera.last_error }}
+                        {% elif not camera.configured %}
+                            Click "Configure Tapo C310" below to enter this camera's IP address and Camera Account credentials.
+                        {% elif camera.masked_rtsp_url %}
+                            {{ camera.masked_rtsp_url }}
+                        {% else %}
+                            Waiting for video frames...
+                        {% endif %}
+                    </span>
+                    <div class="mt-3 flex items-center gap-2 pointer-events-auto">
+                        <button type="button" onclick="openConfigModal('{{ camera.id }}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+                            {% if camera.configured %}Edit Connection{% else %}Configure Tapo C310{% endif %}
+                        </button>
+                        {% if camera.configured and camera.powered_on %}
+                        <button type="button" onclick="reconnectCamera('{{ camera.id }}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+                            Retry Stream
+                        </button>
+                        {% endif %}
+                    </div>
                 </div>
 
                 <div class="cctv-overlay-footer">
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.fps }} FPS</span>
-                    <span class="bg-black/60 px-1.5 py-0.5 rounded text-slate-300">{{ camera.resolution }}</span>
+                    <span id="fps-badge-{{ camera.id }}" class="bg-black/70 px-1.5 py-0.5 rounded text-slate-300">{{ camera.fps }} FPS</span>
+                    <span id="res-badge-{{ camera.id }}" class="bg-black/70 px-1.5 py-0.5 rounded text-slate-300">{{ camera.resolution }}</span>
                 </div>
             </div>
 
-            <div class="p-4 pt-0 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h3 class="font-bold text-white text-sm">{{ camera.name }}</h3>
-                        <p class="text-xs text-slate-400 font-mono mt-0.5">{{ camera.location }}</p>
+            <!-- Card Details & Controls -->
+            <div class="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                <div class="space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h3 id="cam-name-{{ camera.id }}" class="font-bold text-white text-sm">{{ camera.name }}</h3>
+                            <p id="cam-location-{{ camera.id }}" class="text-xs text-slate-400 font-mono mt-0.5">{{ camera.location }}</p>
+                        </div>
+                        <span id="status-pill-{{ camera.id }}" class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-mono font-medium border
+                            {% if camera.status == 'online' %}bg-emerald-500/10 text-emerald-400 border-emerald-500/20
+                            {% elif camera.status == 'connecting' %}bg-blue-500/10 text-blue-300 border-blue-500/20
+                            {% elif camera.status == 'standby' %}bg-amber-500/10 text-amber-300 border-amber-500/20
+                            {% else %}bg-slate-800 text-slate-400 border-slate-700{% endif %}">
+                            {{ camera.status }}
+                        </span>
                     </div>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        {{ camera.status }}
-                    </span>
-                </div>
 
-                <!-- Detection Trigger Buttons on this camera -->
-                <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="font-mono text-slate-400">Conduct AI Detection on {{ camera.id|upper }}:</span>
-                        <span class="text-[10px] text-purple-400 font-mono font-bold">Captures &amp; Dispatches</span>
+                    <!-- Connection Metadata & Action Bar -->
+                    <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2.5">
+                        <div class="flex items-center justify-between text-[11px] font-mono gap-2">
+                            <span class="text-slate-400">RTSP Endpoint:</span>
+                            <span id="rtsp-label-{{ camera.id }}" class="text-slate-200 truncate max-w-[240px]">
+                                {{ camera.masked_rtsp_url or 'Not configured' }}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="openConfigModal('{{ camera.id }}')" class="flex-1 min-w-[120px] px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 transition">
+                                Configure Tapo C310
+                            </button>
+                            <button type="button" onclick="reconnectCamera('{{ camera.id }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                                Reconnect
+                            </button>
+                            <button type="button" onclick="disconnectCamera('{{ camera.id }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-red-600/80 text-slate-300 hover:text-white border border-slate-700 transition">
+                                Disconnect
+                            </button>
+                            <a href="/api/cameras/{{ camera.id }}/snapshot" target="_blank" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                                Snapshot
+                            </a>
+                        </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Vaping')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 transition flex items-center justify-center space-x-1">
-                            <span>💨 Detect Vaping</span>
-                        </button>
-                        <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Unauthorized Use of Smartphone')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 transition flex items-center justify-center space-x-1">
-                            <span>📱 Detect Phone</span>
-                        </button>
+
+                    <!-- Manual Incident Trigger (AI Detection Process on hold) -->
+                    <div class="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-mono text-slate-400">AI Detection Test ({{ camera.id|upper }}):</span>
+                            <span class="text-[10px] text-amber-400 font-mono font-bold">Auto-AI On Hold</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Vaping')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 transition flex items-center justify-center space-x-1">
+                                <span>💨 Test Vaping Alert</span>
+                            </button>
+                            <button type="button" onclick="triggerCamDetection('{{ camera.id }}', 'Unauthorized Use of Smartphone')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 transition flex items-center justify-center space-x-1">
+                                <span>📱 Test Phone Alert</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
                 <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-xs">
-                    <span class="text-slate-500 font-mono">Codec: {{ camera.codec }}</span>
-                    <a href="{{ url_for('api.get_camera', camera_id=camera.id) }}" class="text-blue-400 hover:underline">Stream JSON</a>
+                    <span class="text-slate-500 font-mono">Model: {{ camera.model | default('Tapo C310') }} &bull; {{ camera.codec }}</span>
+                    <a href="{{ url_for('api.get_camera', camera_id=camera.id) }}" target="_blank" class="text-blue-400 hover:underline font-mono">Stream JSON</a>
                 </div>
             </div>
         </div>
         {% endfor %}
     </div>
 </div>
+
+<!-- Tapo C310 Configuration Modal -->
+<div id="tapo-config-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-5 my-8">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-800 pb-3">
+            <div>
+                <h2 class="text-lg font-bold text-white">Connect TP-Link Tapo C310</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Pair your classroom Tapo C310 via local RTSP stream over Wi-Fi / LAN.</p>
+            </div>
+            <button type="button" onclick="closeConfigModal()" class="text-slate-400 hover:text-white text-xl leading-none px-2 py-1">&times;</button>
+        </div>
+
+        <!-- Quick Camera Switcher Tabs -->
+        <div class="flex items-center gap-2">
+            <button type="button" id="tab-cam-1" onclick="loadCameraIntoModal('cam-1')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition">
+                CAM-1 (Front)
+            </button>
+            <button type="button" id="tab-cam-2" onclick="loadCameraIntoModal('cam-2')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                CAM-2 (Rear)
+            </button>
+        </div>
+
+        <!-- Tapo Setup Tip -->
+        <div class="p-3 rounded-xl bg-blue-950/30 border border-blue-500/20 text-xs text-slate-300 space-y-1">
+            <div class="font-semibold text-blue-300">Tapo App Requirements (one-time per camera):</div>
+            <p>1. In the <strong>Tapo App</strong> &rarr; Camera &rarr; <strong>Device Settings &rarr; Advanced Settings &rarr; Camera Account</strong>, create a local Username &amp; Password.</p>
+            <p>2. Find the camera IP under <strong>Device Settings &rarr; Device Info &rarr; IP Address</strong>, or scan your local network below.</p>
+        </div>
+
+        <!-- LAN Subnet Scanner -->
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-300">Find Tapo C310 on Network (Port 554 Scan)</span>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="scan-subnet-input" value="192.168.1" placeholder="192.168.1" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white">
+                    <button type="button" id="btn-scan-network" onclick="scanForTapoCameras()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+                        Scan Subnet
+                    </button>
+                </div>
+            </div>
+            <div id="scan-results" class="text-xs font-mono text-slate-400"></div>
+        </div>
+
+        <!-- Configuration Form -->
+        <form id="tapo-config-form" onsubmit="saveCameraConfig(event)" class="space-y-4">
+            <input type="hidden" id="cfg-camera-id" value="cam-1">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Camera Name</label>
+                    <input type="text" id="cfg-name" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Location</label>
+                    <input type="text" id="cfg-location" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-slate-400 mb-1">Tapo C310 IP Address</label>
+                    <input type="text" id="cfg-ip" placeholder="e.g. 192.168.1.101" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">RTSP Port</label>
+                    <input type="number" id="cfg-port" value="554" min="1" max="65535" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Camera Account Username</label>
+                    <input type="text" id="cfg-username" autocomplete="off" placeholder="Tapo Camera Account user" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">
+                        Camera Account Password
+                        <span id="cfg-password-hint" class="text-[10px] text-emerald-400 hidden">(saved; leave blank to keep)</span>
+                    </label>
+                    <input type="password" id="cfg-password" autocomplete="new-password" placeholder="Tapo Camera Account password" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Tapo Stream Quality</label>
+                    <select id="cfg-stream-profile" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                        <option value="stream1">stream1 &mdash; HD Main Stream (Best Quality)</option>
+                        <option value="stream2">stream2 &mdash; SD Sub Stream (640x360, Low Latency)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Custom RTSP URL (Optional Override)</label>
+                    <input type="text" id="cfg-custom-url" placeholder="rtsp://user:pass@ip:554/stream1" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white">
+                </div>
+            </div>
+
+            <!-- Test Connection Result Box -->
+            <div id="test-result-box" class="hidden p-3 rounded-xl border text-xs space-y-2">
+                <div id="test-result-text" class="font-mono"></div>
+                <img id="test-result-preview" class="hidden w-full max-h-48 object-contain rounded-lg bg-black border border-slate-800" alt="Tapo C310 Test Preview">
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                <button type="button" id="btn-test-conn" onclick="testCameraConnection()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+                    Test Connection
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeConfigModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                        Cancel
+                    </button>
+                    <button type="submit" id="btn-save-config" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+                        Save &amp; Connect
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// Check current AI detection mode configured in Smart Devices
-fetch("/api/devices/cctv/detection")
+const cameraCache = {};
+{% for camera in cameras %}
+cameraCache["{{ camera.id }}"] = {{ camera | tojson }};
+{% endfor %}
+
+// Sync & control AI detection target and active state on Cameras page
+function applyCamerasPageState(state) {
+    const dOn = !!state.cctv_detection_active;
+    const targetKey = state.cctv_detection_target || "both";
+    const targetShort = DETECTION_TARGET_SHORT[targetKey] || "Both";
+
+    const pill = document.getElementById("cam-page-status");
+    if (pill) {
+        pill.textContent = dOn ? `ACTIVE • ${targetShort}` : `ENDED • ${targetShort}`;
+        pill.className = `px-3 py-1.5 rounded-xl text-xs font-mono border ${dOn ? "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" : "bg-slate-900 text-slate-400 border-slate-800"}`;
+    }
+
+    document.querySelectorAll(".cam-target-btn").forEach((btn) => {
+        const selected = btn.dataset.target === targetKey;
+        btn.className = `cam-target-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${selected ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"}`;
+    });
+
+    document.querySelectorAll(".cctv-feed").forEach((el) => el.classList.toggle("detection-scanning", dOn));
+    document.querySelectorAll(".detection-scan-line").forEach((el) => el.classList.toggle("hidden", !dOn));
+}
+
+async function toggleCamerasPageDetection(active) {
+    const data = await apiToggleDetection(active);
+    if (data.classroom_state) {
+        applyCamerasPageState(data.classroom_state);
+        const label = DETECTION_TARGET_LABELS[data.classroom_state.cctv_detection_target || "both"];
+        showToast(`CCTV Detection ${data.classroom_state.cctv_detection_active ? "Started" : "Ended"} [${label}]`, "info");
+    }
+}
+
+async function setCamerasPageTarget(target) {
+    const data = await apiToggleDetection(null, target);
+    if (data.classroom_state) {
+        applyCamerasPageState(data.classroom_state);
+        showToast(`Detection target set to ${DETECTION_TARGET_LABELS[target] || target}`, "info");
+    }
+}
+
+fetch("/api/devices/classroom/state")
     .then(r => r.json())
-    .then(data => {
-        const badge = document.getElementById("cam-page-target-badge");
-        if (badge) {
-            if (data.active) {
-                badge.textContent = `Target: ${data.mode.toUpperCase()}`;
-                badge.className = "px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse";
-            } else {
-                badge.textContent = "Status: STOPPED (Idle)";
-                badge.className = "px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700";
-            }
-        }
-    })
+    .then(state => applyCamerasPageState(state))
     .catch(() => {});
+
+function handleStreamLoaded(cameraId) {
+    const img = document.getElementById(`stream-img-${cameraId}`);
+    const overlay = document.getElementById(`feed-overlay-${cameraId}`);
+    if (img) img.classList.remove("hidden");
+    if (overlay) {
+        overlay.classList.add("hidden");
+        overlay.style.display = "none";
+    }
+}
+
+function handleStreamError(cameraId) {
+    const overlay = document.getElementById(`feed-overlay-${cameraId}`);
+    if (overlay) {
+        overlay.classList.remove("hidden");
+        overlay.style.display = "";
+    }
+}
+
+function attachStreamIfNeeded(cam) {
+    const img = document.getElementById(`stream-img-${cam.id}`);
+    const overlay = document.getElementById(`feed-overlay-${cam.id}`);
+    if (!img) return;
+
+    const shouldStream = Boolean(cam.configured && cam.enabled && cam.powered_on);
+    if (shouldStream) {
+        img.classList.remove("hidden");
+        if (!img.getAttribute("src")) {
+            img.setAttribute("src", `/api/cameras/${cam.id}/stream?t=${Date.now()}`);
+        }
+        if ((cam.status === "online" || (img.complete && img.naturalWidth > 0)) && overlay) {
+            overlay.classList.add("hidden");
+            overlay.style.display = "none";
+        }
+    } else {
+        img.removeAttribute("src");
+        img.classList.add("hidden");
+        if (overlay) {
+            overlay.classList.remove("hidden");
+            overlay.style.display = "";
+        }
+    }
+}
+
+function updateCameraCardUI(cam) {
+    cameraCache[cam.id] = cam;
+
+    const nameEl = document.getElementById(`cam-name-${cam.id}`);
+    const locEl = document.getElementById(`cam-location-${cam.id}`);
+    const pillEl = document.getElementById(`status-pill-${cam.id}`);
+    const rtspEl = document.getElementById(`rtsp-label-${cam.id}`);
+    const fpsEl = document.getElementById(`fps-badge-${cam.id}`);
+    const resEl = document.getElementById(`res-badge-${cam.id}`);
+    const recBadge = document.getElementById(`rec-badge-${cam.id}`);
+    const recDot = document.getElementById(`rec-dot-${cam.id}`);
+    const recText = document.getElementById(`rec-text-${cam.id}`);
+    const overlayTitle = document.getElementById(`overlay-title-${cam.id}`);
+    const overlaySub = document.getElementById(`overlay-subtitle-${cam.id}`);
+
+    if (nameEl) nameEl.textContent = cam.name;
+    if (locEl) locEl.textContent = cam.location || "";
+    if (rtspEl) rtspEl.textContent = cam.masked_rtsp_url || "Not configured";
+    if (fpsEl) fpsEl.textContent = `${cam.actual_fps > 0 ? cam.actual_fps : cam.fps} FPS`;
+    if (resEl) resEl.textContent = cam.resolution || "1920x1080";
+
+    if (pillEl) {
+        pillEl.textContent = cam.status;
+        if (cam.status === "online") {
+            pillEl.className = "inline-flex items-center px-2.5 py-0.5 rounded text-xs font-mono font-medium border bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+        } else if (cam.status === "connecting") {
+            pillEl.className = "inline-flex items-center px-2.5 py-0.5 rounded text-xs font-mono font-medium border bg-blue-500/10 text-blue-300 border-blue-500/20";
+        } else if (cam.status === "standby") {
+            pillEl.className = "inline-flex items-center px-2.5 py-0.5 rounded text-xs font-mono font-medium border bg-amber-500/10 text-amber-300 border-amber-500/20";
+        } else {
+            pillEl.className = "inline-flex items-center px-2.5 py-0.5 rounded text-xs font-mono font-medium border bg-slate-800 text-slate-400 border-slate-700";
+        }
+    }
+
+    if (recBadge && recDot && recText) {
+        if (cam.status === "online") {
+            recBadge.className = "bg-red-600/85 px-1.5 py-0.5 rounded text-white font-bold text-[10px] flex items-center";
+            recDot.classList.remove("hidden");
+            recText.textContent = "LIVE";
+        } else {
+            recBadge.className = "bg-slate-700/80 px-1.5 py-0.5 rounded text-white font-bold text-[10px] flex items-center";
+            recDot.classList.add("hidden");
+            recText.textContent = (cam.status || "idle").toUpperCase();
+        }
+    }
+
+    if (overlayTitle && overlaySub) {
+        if (!cam.configured) {
+            overlayTitle.textContent = "Tapo C310 Not Connected Yet";
+            overlaySub.textContent = 'Click "Configure Tapo C310" to enter this camera\'s IP address and Camera Account credentials.';
+        } else if (!cam.powered_on) {
+            overlayTitle.textContent = "Camera Powered OFF (Standby)";
+            overlaySub.textContent = "Turn CCTV power back ON in Smart Devices to resume live stream.";
+        } else if (!cam.enabled) {
+            overlayTitle.textContent = "Stream Disconnected";
+            overlaySub.textContent = 'Click "Reconnect" to resume the live Tapo C310 feed.';
+        } else {
+            overlayTitle.textContent = cam.connection_state === "reconnecting"
+                ? "Reconnecting to Tapo C310 RTSP Stream..."
+                : "Connecting to Tapo C310 RTSP Stream...";
+            overlaySub.textContent = cam.last_error || cam.masked_rtsp_url || "Waiting for video frames...";
+        }
+    }
+
+    attachStreamIfNeeded(cam);
+}
+
+async function pollCameraStatuses() {
+    try {
+        const res = await fetch("/api/cameras");
+        if (!res.ok) return;
+        const data = await res.json();
+        const cams = data.cameras || [];
+        let onlineCount = 0;
+        cams.forEach(cam => {
+            if (cam.status === "online") onlineCount += 1;
+            updateCameraCardUI(cam);
+        });
+        const summary = document.getElementById("cameras-live-summary");
+        if (summary) {
+            summary.textContent = `${onlineCount} / ${cams.length} Tapo C310 Live`;
+        }
+    } catch (_) {}
+}
+
+setInterval(pollCameraStatuses, 3000);
+
+function openConfigModal(cameraId) {
+    const modal = document.getElementById("tapo-config-modal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    loadCameraIntoModal(cameraId || "cam-1");
+}
+
+function closeConfigModal() {
+    const modal = document.getElementById("tapo-config-modal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+}
+
+function loadCameraIntoModal(cameraId) {
+    const cam = cameraCache[cameraId] || { id: cameraId };
+    document.getElementById("cfg-camera-id").value = cameraId;
+    document.getElementById("cfg-name").value = cam.name || "";
+    document.getElementById("cfg-location").value = cam.location || "";
+    document.getElementById("cfg-ip").value = cam.ip_address || "";
+    document.getElementById("cfg-port").value = cam.rtsp_port || 554;
+    document.getElementById("cfg-username").value = cam.username || "";
+    document.getElementById("cfg-password").value = "";
+    document.getElementById("cfg-stream-profile").value = cam.stream_profile || "stream1";
+    document.getElementById("cfg-custom-url").value = "";
+
+    const passHint = document.getElementById("cfg-password-hint");
+    if (cam.has_password) {
+        passHint.classList.remove("hidden");
+    } else {
+        passHint.classList.add("hidden");
+    }
+
+    const tab1 = document.getElementById("tab-cam-1");
+    const tab2 = document.getElementById("tab-cam-2");
+    if (cameraId === "cam-1") {
+        tab1.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition";
+        tab2.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition";
+    } else {
+        tab2.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition";
+        tab1.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition";
+    }
+
+    const testBox = document.getElementById("test-result-box");
+    testBox.classList.add("hidden");
+}
+
+async function scanForTapoCameras() {
+    const btn = document.getElementById("btn-scan-network");
+    const resultsEl = document.getElementById("scan-results");
+    const subnet = document.getElementById("scan-subnet-input").value.trim() || "192.168.1";
+
+    btn.disabled = true;
+    btn.textContent = "Scanning...";
+    resultsEl.textContent = `Scanning ${subnet}.1 - ${subnet}.254 on RTSP port 554...`;
+
+    try {
+        const res = await fetch("/api/cameras/discover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subnet_prefix: subnet, port: 554 })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            resultsEl.textContent = data.detail || data.error || "Scan failed.";
+            return;
+        }
+        const devices = data.devices || [];
+        if (devices.length === 0) {
+            resultsEl.textContent = `No RTSP devices found on ${data.subnet}. Double-check the subnet prefix or check the IP in your Tapo App.`;
+            return;
+        }
+        resultsEl.innerHTML = devices.map(d =>
+            `<div class="flex items-center justify-between py-1 border-b border-slate-800/80 last:border-0">
+                <span class="text-emerald-300">${d.ip_address}:${d.port} <span class="text-slate-500">(${d.latency_ms} ms)</span></span>
+                <button type="button" onclick="document.getElementById('cfg-ip').value='${d.ip_address}'" class="px-2 py-0.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-200 text-[11px] font-sans font-semibold">Use IP</button>
+            </div>`
+        ).join("");
+    } catch (e) {
+        resultsEl.textContent = "Network scan error: " + e.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Scan Subnet";
+    }
+}
+
+async function testCameraConnection() {
+    const btn = document.getElementById("btn-test-conn");
+    const box = document.getElementById("test-result-box");
+    const textEl = document.getElementById("test-result-text");
+    const previewEl = document.getElementById("test-result-preview");
+
+    btn.disabled = true;
+    btn.textContent = "Testing RTSP...";
+    box.className = "p-3 rounded-xl border border-slate-700 bg-slate-950 text-xs space-y-2";
+    box.classList.remove("hidden");
+    textEl.textContent = "Connecting to Tapo C310 RTSP stream...";
+    previewEl.classList.add("hidden");
+
+    const payload = {
+        camera_id: document.getElementById("cfg-camera-id").value,
+        ip_address: document.getElementById("cfg-ip").value.trim(),
+        rtsp_port: parseInt(document.getElementById("cfg-port").value || "554", 10),
+        username: document.getElementById("cfg-username").value.trim(),
+        password: document.getElementById("cfg-password").value,
+        stream_profile: document.getElementById("cfg-stream-profile").value,
+        custom_rtsp_url: document.getElementById("cfg-custom-url").value.trim() || null
+    };
+
+    try {
+        const res = await fetch("/api/cameras/test-connection", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            box.className = "p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 text-emerald-300 text-xs space-y-2";
+            textEl.textContent = data.message;
+            if (data.preview_data_url) {
+                previewEl.src = data.preview_data_url;
+                previewEl.classList.remove("hidden");
+            }
+        } else {
+            box.className = "p-3 rounded-xl border border-red-500/40 bg-red-950/20 text-red-300 text-xs space-y-2";
+            textEl.textContent = data.message || "Connection test failed.";
+        }
+    } catch (e) {
+        box.className = "p-3 rounded-xl border border-red-500/40 bg-red-950/20 text-red-300 text-xs space-y-2";
+        textEl.textContent = "Test request failed: " + e.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Test Connection";
+    }
+}
+
+async function saveCameraConfig(event) {
+    event.preventDefault();
+    const cameraId = document.getElementById("cfg-camera-id").value;
+    const btn = document.getElementById("btn-save-config");
+    btn.disabled = true;
+    btn.textContent = "Connecting...";
+
+    const payload = {
+        name: document.getElementById("cfg-name").value.trim(),
+        location: document.getElementById("cfg-location").value.trim(),
+        model: "Tapo C310",
+        ip_address: document.getElementById("cfg-ip").value.trim(),
+        rtsp_port: parseInt(document.getElementById("cfg-port").value || "554", 10),
+        username: document.getElementById("cfg-username").value.trim(),
+        stream_profile: document.getElementById("cfg-stream-profile").value,
+        custom_rtsp_url: document.getElementById("cfg-custom-url").value.trim(),
+        enabled: true
+    };
+    const pwd = document.getElementById("cfg-password").value;
+    if (pwd) {
+        payload.password = pwd;
+    }
+
+    try {
+        const res = await fetch(`/api/cameras/${cameraId}/config`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.camera) {
+            const img = document.getElementById(`stream-img-${cameraId}`);
+            if (img) {
+                img.setAttribute("src", `/api/cameras/${cameraId}/stream?t=${Date.now()}`);
+            }
+            updateCameraCardUI(data.camera);
+            closeConfigModal();
+        } else {
+            alert(data.detail || data.error || "Failed to save camera configuration.");
+        }
+    } catch (e) {
+        alert("Network error: " + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Save & Connect";
+    }
+}
+
+async function reconnectCamera(cameraId) {
+    try {
+        const res = await fetch(`/api/cameras/${cameraId}/reconnect`, { method: "POST" });
+        const data = await res.json();
+        if (res.ok && data.camera) {
+            const img = document.getElementById(`stream-img-${cameraId}`);
+            if (img) {
+                img.setAttribute("src", `/api/cameras/${cameraId}/stream?t=${Date.now()}`);
+            }
+            updateCameraCardUI(data.camera);
+        }
+    } catch (_) {}
+}
+
+async function disconnectCamera(cameraId) {
+    try {
+        const res = await fetch(`/api/cameras/${cameraId}/disconnect`, { method: "POST" });
+        const data = await res.json();
+        if (res.ok && data.camera) {
+            updateCameraCardUI(data.camera);
+        }
+    } catch (_) {}
+}
 
 async function triggerCamDetection(cameraId, violationType) {
     try {
@@ -146,7 +719,7 @@ async function triggerCamDetection(cameraId, violationType) {
         });
         if (res.ok) {
             const data = await res.json();
-            alert(`🚨 CCTV Detection Event Captured!\n\nCamera: ${data.camera_name}\nViolation: ${data.violation_type}\nIncident: ${data.id}\n\nA screenshot notification has been dispatched to the Smart Devices Application awaiting user approval.`);
+            alert(`CCTV Detection Event Captured!\n\nCamera: ${data.camera_name}\nViolation: ${data.violation_type}\nIncident: ${data.id}\n\nA screenshot notification has been dispatched to the Smart Devices Application awaiting user approval.`);
             window.location.href = "{{ url_for('main.incidents') }}";
         } else {
             alert("Error triggering detection event");
